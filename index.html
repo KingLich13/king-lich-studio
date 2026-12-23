@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<link rel="manifest" href="manifest.webmanifest">
+<title>KING LICH STUDIO</title>
+<style>
+:root{color-scheme:dark;--bg:#101010;--panel:#1c1c1c;--gold:#d6b45c;--muted:#aaa}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f5f1e8;font:15px system-ui, sans-serif}
+header{padding:18px 16px;background:#171717;border-bottom:1px solid #514321;position:sticky;top:0;z-index:3}
+h1{font-size:21px;letter-spacing:1px;color:var(--gold);margin:0}header small{color:#aaa}
+main{padding:14px;max-width:850px;margin:auto}.panel{background:var(--panel);border:1px solid #34302a;border-radius:14px;padding:14px;margin:12px 0}
+h2{font-size:16px;margin:0 0 12px;color:var(--gold)}
+input,button,select{font:inherit}button{border:1px solid #75602d;background:#29251b;color:#f8e7b6;border-radius:10px;padding:11px 13px;cursor:pointer}
+button.primary{background:var(--gold);color:#17130a;font-weight:700}button.danger{border-color:#8d3939;color:#ffb5b5}
+button:disabled{opacity:.45}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input[type=text]{background:#111;border:1px solid #484848;border-radius:9px;color:white;padding:11px;min-width:0;flex:1}
+input[type=range]{width:100%;accent-color:var(--gold)}.track{background:#141414;border:1px solid #393939;border-radius:12px;padding:12px;margin:10px 0}
+.trackhead{display:flex;justify-content:space-between;gap:8px;align-items:center}.trackname{font-weight:700;overflow-wrap:anywhere}
+small,.muted{color:var(--muted)}.control{display:grid;grid-template-columns:70px 1fr;gap:10px;align-items:center;margin-top:9px}
+.status{color:#d6b45c;font-size:13px;min-height:20px;margin-top:8px}
+#empty{text-align:center;color:#999;padding:22px 5px}.pill{font-size:11px;border:1px solid #66552f;border-radius:20px;padding:3px 8px;color:#e4ca83}
+footer{text-align:center;color:#777;font-size:12px;padding:25px}
+</style>
+</head>
+<body>
+<header><h1>KING LICH STUDIO 👑</h1><small>Мобильная музыкальная студия · версия 0.1</small></header>
+<main>
+<section class="panel">
+<h2>МОЙ ПРОЕКТ</h2>
+<div class="row"><input id="projectName" type="text" value="Новый проект" aria-label="Название проекта">
+<button class="primary" id="saveProject">Сохранить</button></div>
+<div class="row" style="margin-top:10px">
+<button id="newProject">Новый проект</button>
+<button id="importAudio">Импорт аудио</button>
+<input id="audioFile" type="file" accept="audio/*" multiple hidden>
+</div>
+<div class="muted" style="margin-top:8px;font-size:12px">Записи и проекты сохраняются в хранилище браузера на этом телефоне. Не очищай данные сайта без резервной копии.</div>
+</section>
+
+<section class="panel">
+<h2>ТРАНСПОРТ</h2>
+<div class="row">
+<button class="primary" id="playAll">▶ Воспроизвести всё</button>
+<button id="stopAll">■ Стоп</button>
+<button id="record">● Записать вокал</button>
+<button class="danger" id="stopRecord" disabled>Остановить запись</button>
+</div>
+<div class="status" id="status">Готово к работе.</div>
+</section>
+
+<section class="panel">
+<div class="row" style="justify-content:space-between"><h2 style="margin:0">ДОРОЖКИ</h2><span class="pill" id="trackCount">0 дорожек</span></div>
+<div id="tracks"><div id="empty">Пока нет дорожек.<br>Запиши вокал или импортируй минус.</div></div>
+</section>
+
+<section class="panel">
+<h2>ЭКСПОРТ</h2>
+<div class="row"><button class="primary" id="exportMix">Экспорт микса WAV</button></div>
+<div class="muted" style="font-size:12px;margin-top:8px">В этой первой версии экспортируется общий WAV-микс. MP3, эффекты и полноценная временная шкала появятся в следующих этапах.</div>
+</section>
+<footer>KING LICH STUDIO · YOUR SOUND. YOUR RULES.</footer>
+</main>
+<script>
+const DB='kls_db_v1', STORE='projects';
+let db, tracks=[], mediaRecorder=null, chunks=[], stream=null, playing=[];
+const $=id=>document.getElementById(id);
+function msg(t){$('status').textContent=t}
+function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>r.result.createObjectStore(STORE);r.onsuccess=()=>{db=r.result;resolve()};r.onerror=()=>reject(r.error)})}
+function dbPut(k,v){return new Promise((res,rej)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).put(v,k);tx.oncomplete=res;tx.onerror=()=>rej(tx.error)})}
+function dbGet(k){return new Promise((res,rej)=>{const r=db.transaction(STORE).objectStore(STORE).get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+function dbKeys(){return new Promise((res,rej)=>{const r=db.transaction(STORE).objectStore(STORE).getAllKeys();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+function addTrack(name,blob){tracks.push({id:crypto.randomUUID(),name,blob,gain:1,pan:0});render();saveProject(false)}
+function render(){
+ const root=$('tracks');root.innerHTML='';
+ $('trackCount').textContent=tracks.length+' дорожек';
+ if(!tracks.length){root.innerHTML='<div id="empty">Пока нет дорожек.<br>Запиши вокал или импортируй минус.</div>';return}
+ tracks.forEach((t,i)=>{
+  const el=document.createElement('div');el.className='track';
+  el.innerHTML=`<div class="trackhead"><span class="trackname">${i+1}. ${escapeHtml(t.name)}</span><button class="danger" data-del="${t.id}">Удалить</button></div>
+  <div class="row" style="margin-top:8px"><button data-play="${t.id}">▶ Прослушать</button><span class="muted">${(t.blob.size/1024/1024).toFixed(1)} МБ</span></div>
+  <div class="control"><label>Громкость</label><input data-gain="${t.id}" type="range" min="0" max="1.5" step=".01" value="${t.gain}"></div>
+  <div class="control"><label>Панорама</label><input data-pan="${t.id}" type="range" min="-1" max="1" step=".01" value="${t.pan}"></div>`;
+  root.appendChild(el);
+ });
+ root.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{tracks=tracks.filter(t=>t.id!==b.dataset.del);render();saveProject(false)});
+ root.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>playTrack(b.dataset.play));
+ root.querySelectorAll('[data-gain]').forEach(x=>x.oninput=()=>{const t=tracks.find(t=>t.id===x.dataset.gain);t.gain=+x.value;});
+ root.querySelectorAll('[data-pan]').forEach(x=>x.oninput=()=>{const t=tracks.find(t=>t.id===x.dataset.pan);t.pan=+x.value;});
+}
+function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function saveProject(show=true){
+ const name=$('projectName').value.trim()||'Новый проект';
+ await dbPut('current',{name,tracks});
+ if(show)msg('Проект сохранён на этом телефоне.');
+}
+async function loadProject(){
+ const p=await dbGet('current');if(p){$('projectName').value=p.name;tracks=p.tracks||[];render()}
+}
+async function playTrack(id){
+ const t=tracks.find(x=>x.id===id);if(!t)return;
+ const url=URL.createObjectURL(t.blob),a=new Audio(url);a.volume=Math.min(1,t.gain);
+ // Basic per-track preview. Stereo pan is applied in full mix export.
+ a.onended=()=>URL.revokeObjectURL(url);await a.play().catch(()=>msg('Не удалось воспроизвести дорожку.'));
+}
+$('importAudio').onclick=()=>$('audioFile').click();
+$('audioFile').onchange=async e=>{for(const f of e.target.files)addTrack(f.name,f);msg('Аудио добавлено.');e.target.value=''};
+$('newProject').onclick=async()=>{if(!confirm('Создать новый проект? Сначала сохрани текущий.'))return;tracks=[];$('projectName').value='Новый проект';render();await saveProject(false);msg('Создан новый проект.')};
+$('saveProject').onclick=()=>saveProject(true);
+$('record').onclick=async()=>{
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  chunks=[];let mime=MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':'';
+  mediaRecorder=new MediaRecorder(stream,mime?{mimeType:mime}:{});
+  mediaRecorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  mediaRecorder.onstop=()=>{const blob=new Blob(chunks,{type:mediaRecorder.mimeType||'audio/webm'});addTrack('Вокал '+new Date().toLocaleTimeString(),blob);stream.getTracks().forEach(t=>t.stop());stream=null;msg('Запись добавлена в проект. Не забудь сохранить.')};
+  mediaRecorder.start();$('record').disabled=true;$('stopRecord').disabled=false;msg('Идёт запись…');
+ }catch(e){msg('Нет доступа к микрофону. Открой студию через HTTPS и разреши микрофон.')}
+};
+$('stopRecord').onclick=()=>{if(mediaRecorder&&mediaRecorder.state!=='inactive')mediaRecorder.stop();$('record').disabled=false;$('stopRecord').disabled=true};
+$('playAll').onclick=async()=>{stopPlayback();tracks.forEach(t=>{const a=new Audio(URL.createObjectURL(t.blob));a.volume=Math.min(1,t.gain);playing.push(a);a.play().catch(()=>{});});msg('Воспроизведение дорожек запущено. Синхронизация пока предварительная.')};
+function stopPlayback(){playing.forEach(a=>{a.pause();a.currentTime=0});playing=[]}
+$('stopAll').onclick=()=>{stopPlayback();msg('Остановлено.')};
+$('exportMix').onclick=async()=>{
+ if(!tracks.length){msg('Нет дорожек для экспорта.');return}
+ msg('Подготовка WAV-микса…');
+ try{
+  const decoded=await Promise.all(tracks.map(async t=>{const ab=await t.blob.arrayBuffer();const ac=new AudioContext();const b=await ac.decodeAudioData(ab);await ac.close();return {t,b}}));
+  const rate=decoded[0].b.sampleRate,channels=2,duration=Math.max(...decoded.map(x=>x.b.duration));
+  const off=new OfflineAudioContext(channels,Math.ceil(duration*rate),rate);
+  decoded.forEach(({t,b})=>{const src=off.createBufferSource();src.buffer=b;const gain=off.createGain();gain.gain.value=t.gain;const pan=off.createStereoPanner();pan.pan.value=t.pan;src.connect(gain).connect(pan).connect(off.destination);src.start(0)});
+  const out=await off.startRendering(),wav=audioBufferToWav(out),blob=new Blob([wav],{type:'audio/wav'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=(($('projectName').value||'KING_LICH').replace(/[^\w\-]+/g,'_'))+'.wav';a.click();URL.revokeObjectURL(url);msg('WAV экспортирован.');
+ }catch(e){console.error(e);msg('Экспорт не удался: один из файлов имеет неподдерживаемый формат.')}
+};
+function audioBufferToWav(buffer){
+ const ch=buffer.numberOfChannels,len=buffer.length,rate=buffer.sampleRate,bytes=2,dataSize=len*ch*bytes,ab=new ArrayBuffer(44+dataSize),v=new DataView(ab);
+ function str(o,s){for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))}
+ str(0,'RIFF');v.setUint32(4,36+dataSize,true);str(8,'WAVE');str(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,ch,true);v.setUint32(24,rate,true);v.setUint32(28,rate*ch*bytes,true);v.setUint16(32,ch*bytes,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,dataSize,true);
+ let offset=44;for(let i=0;i<len;i++)for(let c=0;c<ch;c++){let s=Math.max(-1,Math.min(1,buffer.getChannelData(c)[i]));v.setInt16(offset,s<0?s*0x8000:s*0x7fff,true);offset+=2}return ab;
+}
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+(async()=>{await openDB();await loadProject()})().catch(()=>msg('Не удалось открыть локальное хранилище.'));
+</script>
+</body></html>
