@@ -1,23 +1,5 @@
-# KING LICH STUDIO v0.1
-
-Первый технический прототип мобильной студии.
-
-## Что уже есть
-- Запись с микрофона через браузер (MediaRecorder).
-- Импорт аудиофайлов.
-- Несколько дорожек.
-- Громкость и панорама каждой дорожки.
-- Локальное сохранение текущего проекта через IndexedDB.
-- Экспорт общего микса в WAV.
-- Базовая PWA-оболочка и кэширование.
-
-## Важные ограничения прототипа
-- Для доступа к микрофону нужен HTTPS (например, бесплатный GitHub Pages) или localhost.
-- Записи хранятся в данных браузера на устройстве. Очистка данных сайта может их удалить.
-- Пока нет точной общей временной шкалы: одновременное воспроизведение дорожек предварительное.
-- Пока нет эффектов, пресетов, MP3-экспорта, полноценного проекта/бэкапа и профессионального аудиодвижка.
-- Перед серьёзной работой обязательно проверять сохранность проектов и делать резервные копии.
-
-## Запуск
-Разместить файлы на HTTPS-хостинге. Для бесплатного теста можно использовать GitHub Pages.
-Открыть сайт в Chrome на Android, разрешить микрофон и добавить на главный экран.
+KING LICH STUDIO v0.2
+Upload these files to the root of the existing GitHub repository, replacing index.html, manifest.webmanifest and sw.js.
+Features in this prototype: audio import, microphone recording, multiple tracks, waveform display, synchronized playback, clip movement, edge trimming, splitting at playhead, per-clip fade handles, basic undo.
+Important: this is an early prototype, not yet a finished DAW. Full reliable project backup, WAV mix export, effects, automation curves and advanced mobile gestures remain future work.
+Microphone requires HTTPS and browser permission. GitHub Pages provides HTTPS.

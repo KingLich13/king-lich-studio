@@ -3,7 +3,7 @@
   "short_name": "KL STUDIO",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#101010",
-  "theme_color": "#111111",
-  "description": "Локальная мобильная музыкальная студия"
+  "background_color": "#09090d",
+  "theme_color": "#09090d",
+  "description": "Mobile multitrack audio studio"
 }
