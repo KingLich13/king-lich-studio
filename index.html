@@ -390,7 +390,7 @@ header .sub{font-size:7px}
 <section class="toolbar projectbar" aria-label="Панель проекта и транспорта">
 <div class="project-left"><button class="navback" id="backLibrary">☷ Проекты</button><button id="newProject">＋ Проект</button><button id="saveProject">Сохранить</button><button class="history-btn" id="undoBtn" title="Отменить">↶</button><button class="history-btn" id="redoBtn" title="Повторить">↷</button></div>
 <div class="project-center"><button class="transport-mini" id="returnStart" title="В начало">|◀</button><button class="transport-mini" id="play">▶</button><button class="transport-mini" id="stop">■</button><button class="transport-mini rec-mini" id="record">● REC</button><span id="clock" class="small">00:00.0</span><div class="project-meta"><label>BPM <input id="bpm" type="number" min="40" max="240" value="95"></label><label>Размер <select id="meter"><option>4/4</option><option>3/4</option><option>6/8</option><option>5/4</option></select></label><label>Key <select id="projectKey"><option>C</option><option>C#</option><option>D</option><option>D#</option><option>E</option><option>F</option><option>F#</option><option>G</option><option>G#</option><option>A</option><option>A#</option><option>B</option></select></label></div></div>
-<div class="project-right"><label class="small">MASTER <input id="masterVolume" class="mastervol" type="range" min="0" max="1.5" step=".01" value="1"></label><button id="masteringBtn">Mastering</button><button id="exportMix">Экспорт</button><button id="exportProject">JSON</button></div>
+<div class="project-right"><label class="small">MASTER <input id="masterVolume" class="mastervol" type="range" min="0" max="1.5" step=".01" value="1"></label><button id="masteringBtn">Mastering</button><label class="small">WAV <select id="wavFormat" aria-label="Качество WAV"><option value="16">16-bit PCM</option><option value="24">24-bit PCM</option><option value="32f">32-bit float</option></select></label><button id="exportMix">Экспорт</button><button id="exportProject">JSON</button></div>
 </section>
 <section class="toolbar" aria-label="Добавление и импорт дорожек">
 <select id="trackType"><option value="Voice">Voice / Audio</option><option value="Guitar">Guitar</option><option value="Bass">Bass</option></select><button id="addTrack">＋ Add Track</button>
@@ -627,17 +627,26 @@ async function exportMixdown(){
    else connectOfflineFx(off,gain,it.fx||{},master,bpm);
    src.start(Math.max(0,it.offset||0),trim,duration);
   });
-  const rendered=await off.startRendering(),wav=audioBufferToWav(rendered);
+  const rendered=await off.startRendering(),wav=audioBufferToWav(rendered,$('wavFormat')?.value||'16');
   const url=URL.createObjectURL(new Blob([wav],{type:'audio/wav'})),a=document.createElement('a');
   a.href=url;a.download=(project.name||'KING-LICH-MIX').replace(/[^a-z0-9а-я_-]/gi,'_')+'.wav';a.click();
   setTimeout(()=>URL.revokeObjectURL(url),3000);say('WAV экспортирован с эффектами дорожек и мастер-лимитером.');
  }catch(e){say('Ошибка экспорта микса: '+e.message)}
 }
-function audioBufferToWav(buffer){
- const channels=buffer.numberOfChannels,length=buffer.length,bytes=length*channels*2,ab=new ArrayBuffer(44+bytes),v=new DataView(ab);let p=0;
+function audioBufferToWav(buffer,format='16'){
+ const channels=buffer.numberOfChannels,length=buffer.length,float=format==='32f',bits=float?32:Number(format),bytesPerSample=bits/8,bytes=length*channels*bytesPerSample;
+ const ab=new ArrayBuffer(44+bytes),v=new DataView(ab);let p=0;
  const str=x=>{for(let i=0;i<x.length;i++)v.setUint8(p++,x.charCodeAt(i))};
- str('RIFF');v.setUint32(p,36+bytes,true);p+=4;str('WAVE');str('fmt ');v.setUint32(p,16,true);p+=4;v.setUint16(p,1,true);p+=2;v.setUint16(p,channels,true);p+=2;v.setUint32(p,buffer.sampleRate,true);p+=4;v.setUint32(p,buffer.sampleRate*channels*2,true);p+=4;v.setUint16(p,channels*2,true);p+=2;v.setUint16(p,16,true);p+=2;str('data');v.setUint32(p,bytes,true);p+=4;
- const data=Array.from({length:channels},(_,i)=>buffer.getChannelData(i));for(let i=0;i<length;i++)for(let c=0;c<channels;c++){let x=Math.max(-1,Math.min(1,data[c][i]));v.setInt16(p,x<0?x*32768:x*32767,true);p+=2}return ab
+ str('RIFF');v.setUint32(p,36+bytes,true);p+=4;str('WAVE');str('fmt ');v.setUint32(p,16,true);p+=4;v.setUint16(p,float?3:1,true);p+=2;v.setUint16(p,channels,true);p+=2;v.setUint32(p,buffer.sampleRate,true);p+=4;v.setUint32(p,buffer.sampleRate*channels*bytesPerSample,true);p+=4;v.setUint16(p,channels*bytesPerSample,true);p+=2;v.setUint16(p,bits,true);p+=2;str('data');v.setUint32(p,bytes,true);p+=4;
+ const data=Array.from({length:channels},(_,i)=>buffer.getChannelData(i));
+ for(let i=0;i<length;i++)for(let c=0;c<channels;c++){
+  const x=Math.max(-1,Math.min(1,data[c][i]));
+  if(float){v.setFloat32(p,x,true);p+=4}
+  else if(bits===16){v.setInt16(p,x<0?x*32768:x*32767,true);p+=2}
+  else if(bits===24){let n=Math.round(x<0?x*8388608:x*8388607);if(n<0)n+=16777216;v.setUint8(p,n&255);v.setUint8(p+1,(n>>8)&255);v.setUint8(p+2,(n>>16)&255);p+=3}
+  else{v.setInt32(p,x<0?x*2147483648:x*2147483647,true);p+=4}
+ }
+ return ab
 }
 
 function stop(){if(metroTimer){clearInterval(metroTimer);metroTimer=0}playSources.forEach(s=>{try{s.stop()}catch{}});playSources=[];playing=false;playOffset=0;$('play').textContent='▶';$('clock').textContent='00:00.0';updatePlayhead();say('Остановлено. Курсор возвращён в начало.')}
