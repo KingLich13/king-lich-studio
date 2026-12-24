@@ -515,6 +515,15 @@ header .sub{font-size:7px}
  #tracks .clip{top:7px!important;height:56px!important}
  #tracks .wave{height:27px!important}
 }
+/* Active recording destination and visible beat waveform */
+#tracks .track.active-track>.trackInfo{background:linear-gradient(110deg,#59431b,#302313 78%,#21190f)!important;box-shadow:inset 0 0 0 2px #e0b64f,5px 0 12px #0009!important}
+#tracks .track.active-track>.trackInfo strong{color:#ffe19a!important;text-shadow:0 0 9px #d8ad4e66}
+#tracks .track.active-track>.lane{background-color:#332713!important;background-image:linear-gradient(90deg,#8a6a2c 1px,transparent 1px),linear-gradient(0deg,transparent 49%,#e6bd5a20 50%,transparent 51%)!important;box-shadow:inset 0 0 0 2px #c99a38,inset 0 0 22px #b9822526}
+#tracks .beat-track>.trackInfo{background:#17130e}
+#tracks .beat-clip{background:linear-gradient(180deg,#493719,#21190e);border-color:#e1b64e}
+#tracks .beat-wave{height:42px;margin-top:5px;display:flex;align-items:center;justify-content:space-around;gap:1px;overflow:hidden}
+#tracks .beat-wave span{display:block;flex:1 1 2px;max-width:4px;min-width:1px;border-radius:2px;background:linear-gradient(180deg,#ffe19a,#c28c2d);box-shadow:0 0 4px #e0b64f55}
+#tracks .active-track>.lane .clip{border-color:#f0c65f}
 </style></head>
 <body>
 <header><div><b>KING LICH STUDIO</b><div class="sub">Твій звук — твої правила · DIGITAL AUDIO WORKSTATION</div></div><div class="sub" id="saveState">LOCAL SESSION · ГОТОВО</div></header>
@@ -637,14 +646,28 @@ function drawAutomationOverlay(lane,track,index){
  draw('pan',pan,'#d87991',track.pan??0,-1,1,53,87,'PAN');
  lane.append(svg);
 }
+function makeWavePeaks(channel,bins=220){
+ const peaks=[],step=Math.max(1,Math.ceil(channel.length/bins));
+ for(let start=0;start<channel.length;start+=step){let peak=0;for(let i=start;i<Math.min(channel.length,start+step);i++)peak=Math.max(peak,Math.abs(channel[i]));peaks.push(peak)}
+ return peaks;
+}
+async function hydrateBeatWave(){
+ if(!project.beat?.data||Array.isArray(project.beat.peaks)||window.__beatWaveLoading)return;
+ window.__beatWaveLoading=true;
+ try{const raw=Uint8Array.from(atob(project.beat.data),c=>c.charCodeAt(0));const decoded=await (await audioContext()).decodeAudioData(raw.buffer.slice(0));project.beat.duration=decoded.duration;project.beat.peaks=makeWavePeaks(decoded.getChannelData(0));render();await persist();say('Бит загружен: аудиоволна построена.')}
+ catch(e){say('Бит загружен, но не удалось построить волну: '+e.message)}
+ finally{window.__beatWaveLoading=false}
+}
 function render(){
  $('tracks').innerHTML='<div class="playhead" id="playhead"></div>';
- if(project.beat){const row=document.createElement('div');row.className='track';row.innerHTML='<div class="trackInfo"><strong>BEAT</strong><span class="small">Основа проекта</span><div class="track-toggles"><button class="active" disabled>M</button><button disabled>S</button></div></div><div class="lane"></div>';const lane=row.querySelector('.lane');const c=document.createElement('div');c.className='clip';c.style.left='0';c.style.width='98%';c.textContent=project.beat.name;lane.append(c);$('tracks').append(row)}
+ if(project.beat&&!Array.isArray(project.beat.peaks))hydrateBeatWave();
+ if(project.beat){const row=document.createElement('div');row.className='track beat-track';row.innerHTML='<div class="trackInfo"><strong>BEAT</strong><span class="small">Основа проекта</span><div class="track-toggles"><button class="active" disabled>M</button><button disabled>S</button></div></div><div class="lane"></div>';const lane=row.querySelector('.lane');const c=document.createElement('div');c.className='clip beat-clip';c.style.left='0';c.style.width='98%';const title=document.createElement('div');title.textContent=project.beat.name;c.append(title);const wave=document.createElement('div');wave.className='wave beat-wave';(project.beat.peaks||[]).forEach(v=>{const bar=document.createElement('span');bar.style.height=Math.max(2,v*34)+'px';wave.append(bar)});c.append(wave);lane.append(c);$('tracks').append(row)}
  project.tracks.forEach((t,i)=>{
   t.volume=t.volume??1;t.pan=t.pan??0;t.mute=!!t.mute;t.solo=!!t.solo;t.monitor=!!t.monitor;t.type=t.type||'Voice';
-  const row=document.createElement('div');row.className='track';row.dataset.track=i;
+  const row=document.createElement('div');row.className='track'+(i===activeTrack?' active-track':'');row.dataset.track=i;
   const info=document.createElement('div');info.className='trackInfo';
   const name=document.createElement('strong');name.textContent=t.name;info.append(name);
+   info.addEventListener('click',e=>{if(e.target.closest('button,input,select,label,audio'))return;if(activeTrack!==i){activeTrack=i;render();say('Рабочая дорожка: '+t.name+'. Запись пойдёт сюда.')}});
   const meta=document.createElement('span');meta.className='small';meta.textContent=t.type+' · '+t.clips.length+' clip';info.append(meta);
   const toggles=document.createElement('div');toggles.className='track-toggles';
   [['M',t.mute,'mute'],['S',t.solo,'solo']].forEach(([label,on,key])=>{const b=document.createElement('button');b.textContent=label;b.className=on?'active':'';b.onclick=()=>{pushHistory();t[key]=!t[key];render();persist()};toggles.append(b)});info.append(toggles);
@@ -1059,7 +1082,7 @@ $('timeline').addEventListener('contextmenu',e=>{if(e.target.closest('.ruler')){
 
 $('record').onclick=()=>recorder&&recorder.state==='recording'?stopRecording():startRecording();
 $('play').onclick=play;$('stop').onclick=()=>{stop();stopRecording()};$('refreshMic').onclick=refreshMic;$('addTrack').onclick=()=>addTrack();$('saveProject').onclick=persist;
-$('beatFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;project.beat={name:f.name,type:f.type,data:await blobToBase64(f)};render();persist();say('Бит добавлен в проект.')};
+$('beatFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const data=await blobToBase64(f);const decoded=await (await audioContext()).decodeAudioData(await f.arrayBuffer());project.beat={name:f.name,type:f.type,data,duration:decoded.duration,peaks:makeWavePeaks(decoded.getChannelData(0))};render();await persist();say('Бит добавлен: отображается настоящая аудиоволна.')}catch(err){say('Не удалось загрузить аудиофайл: '+err.message)}};
 $('newProject').onclick=()=>$('modal').classList.add('open');$('cancelModal').onclick=()=>$('modal').classList.remove('open');$('createProject').onclick=async()=>{await persist();project={id:uid(),name:$('projectName').value||'Новый проект',tracks:[],beat:null,lyrics:'',created:Date.now(),updated:Date.now(),bpm:Number($('bpm').value)||95,key:$('projectKey').value||'C'};$('lyricsText').value='';ensureTrack();render();await persist();$('modal').classList.remove('open');say('Создан новый проект.')};
 $('exportProject').onclick=()=>{const a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(project)],{type:'application/json'}));a.href=u;a.download=(project.name||'KLS-project').replace(/[^a-z0-9а-я_-]/gi,'_')+'.json';a.click();URL.revokeObjectURL(u)};
 $('importProject').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{project=JSON.parse(await f.text());$('lyricsText').value=project.lyrics||'';ensureTrack();render();await persist();say('Проект импортирован.')}catch(err){say('Ошибка импорта: '+err.message)}};
