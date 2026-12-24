@@ -470,7 +470,23 @@ header .sub{font-size:7px}
  .bottom-tools button{min-width:69px}
  .trackInfo{padding-left:4px;padding-right:4px}
 }
-.marquee-box{position:absolute;z-index:20;pointer-events:none;border:1px solid #f2d58b;background:#d8ad4e22;box-shadow:0 0 0 1px #0008;min-width:2px;min-height:2px}.clip.selected{outline:2px solid #f2d58b;outline-offset:1px}.marquee-mode .lane{cursor:crosshair}@media(max-width:650px){#marqueeSelectBtn{border-color:#b88b3b;background:#342716}}.view-switch{display:flex;gap:6px;margin:8px 0}.view-switch button.active{border-color:#e4bd65;background:#392b16;color:#ffe5a5}.lyrics-panel{background:#101010;border:1px solid var(--line);border-radius:12px;padding:12px;min-height:55dvh}.lyrics-head{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:10px}.lyrics-head strong{color:var(--gold)}#lyricsText{display:block;width:100%;min-height:48dvh;resize:vertical;background:#090909;color:#f3e2bc;border:1px solid #514127;border-radius:8px;padding:14px;font:16px/1.7 system-ui;white-space:pre-wrap}.marquee-box{position:absolute;z-index:20;pointer-events:none;border:1px solid #f2d58b;background:#d8ad4e22;box-shadow:0 0 0 1px #0008;min-width:2px;min-height:2px}.marquee-active{cursor:crosshair}@media(max-width:650px){.lyrics-panel{min-height:60dvh}#lyricsText{min-height:54dvh}}\n.selection-actions{order:4;display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:8px 10px;border:1px solid #80632f;border-radius:8px;background:linear-gradient(90deg,#21190f,#15110d);box-shadow:0 4px 16px #0008}.selection-actions[hidden]{display:none!important}.selection-actions strong{font-size:9px;letter-spacing:1px;color:#f0d18a;margin-right:auto}.selection-actions button{font-size:10px;padding:7px 10px}.selection-actions #batchDelete{border-color:#784047;color:#ffb9bc}.selection-actions #batchClean{background:linear-gradient(180deg,#263326,#151d17);border-color:#4d7855;color:#c8efc8}.selection-actions #batchMerge{background:linear-gradient(180deg,#44321a,#21190e);border-color:#9b783b;color:#ffe0a0}@media(max-width:650px){.selection-actions{gap:5px;padding:6px}.selection-actions strong{width:100%;margin:0 0 2px}.selection-actions button{flex:1 1 calc(50% - 5px);font-size:9px;padding:8px 5px}}\n</style></head>
+.marquee-box{position:absolute;z-index:20;pointer-events:none;border:1px solid #f2d58b;background:#d8ad4e22;box-shadow:0 0 0 1px #0008;min-width:2px;min-height:2px}.clip.selected{outline:2px solid #f2d58b;outline-offset:1px}.marquee-mode .lane{cursor:crosshair}@media(max-width:650px){#marqueeSelectBtn{border-color:#b88b3b;background:#342716}}.view-switch{display:flex;gap:6px;margin:8px 0}.view-switch button.active{border-color:#e4bd65;background:#392b16;color:#ffe5a5}.lyrics-panel{background:#101010;border:1px solid var(--line);border-radius:12px;padding:12px;min-height:55dvh}.lyrics-head{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:10px}.lyrics-head strong{color:var(--gold)}#lyricsText{display:block;width:100%;min-height:48dvh;resize:vertical;background:#090909;color:#f3e2bc;border:1px solid #514127;border-radius:8px;padding:14px;font:16px/1.7 system-ui;white-space:pre-wrap}.marquee-box{position:absolute;z-index:20;pointer-events:none;border:1px solid #f2d58b;background:#d8ad4e22;box-shadow:0 0 0 1px #0008;min-width:2px;min-height:2px}.marquee-active{cursor:crosshair}@media(max-width:650px){.lyrics-panel{min-height:60dvh}#lyricsText{min-height:54dvh}}\n.selection-actions{order:4;display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:8px 10px;border:1px solid #80632f;border-radius:8px;background:linear-gradient(90deg,#21190f,#15110d);box-shadow:0 4px 16px #0008}.selection-actions[hidden]{display:none!important}.selection-actions strong{font-size:9px;letter-spacing:1px;color:#f0d18a;margin-right:auto}.selection-actions button{font-size:10px;padding:7px 10px}.selection-actions #batchDelete{border-color:#784047;color:#ffb9bc}.selection-actions #batchClean{background:linear-gradient(180deg,#263326,#151d17);border-color:#4d7855;color:#c8efc8}.selection-actions #batchMerge{background:linear-gradient(180deg,#44321a,#21190e);border-color:#9b783b;color:#ffe0a0}@media(max-width:650px){.selection-actions{gap:5px;padding:6px}.selection-actions strong{width:100%;margin:0 0 2px}.selection-actions button{flex:1 1 calc(50% - 5px);font-size:9px;padding:8px 5px}}\n
+/* FIX: sticky track headers are a protected layer above the playhead */
+#tracks>.playhead{
+  z-index:0!important;
+  pointer-events:none!important;
+}
+#tracks .trackInfo{
+  position:sticky!important;
+  left:0!important;
+  z-index:20!important;
+  background:#1b1711!important;
+  isolation:isolate!important;
+}
+#tracks .track{
+  position:relative;
+}
+</style></head>
 <body>
 <header><div><b>KING LICH STUDIO</b><div class="sub">Твій звук — твої правила · DIGITAL AUDIO WORKSTATION</div></div><div class="sub" id="saveState">LOCAL SESSION · ГОТОВО</div></header>
 <main class="wrap">
@@ -980,24 +996,3 @@ setInterval(()=>{if(playing){playOffset=playOffset; $('clock').textContent=fmt(p
 load();$('transportBpm').textContent=($('bpm').value||95)+' BPM';if(!navigator.mediaDevices?.getUserMedia){say('Этот браузер не поддерживает запись микрофона. Открой сайт по HTTPS в современном браузере.')}
 })();
 </script></body></html>
-/* FIX: keep the track-header column as a protected, non-overlapping zone.
-   The playhead belongs to the scrolling grid and must pass behind sticky headers. */
-#tracks>.playhead{
- z-index:2!important;
-}
-.trackInfo{
- position:sticky!important;
- left:0!important;
- z-index:5!important;
- isolation:isolate;
-}
-.ruler:before{
- z-index:7!important;
-}
-.timeline:after{
- content:none!important;
- display:none!important;
-}
-.marquee-box{
- max-width:calc(100% - var(--track-head,136px));
-}
