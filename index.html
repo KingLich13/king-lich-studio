@@ -459,7 +459,7 @@ function drawAutomationOverlay(lane,track,index){
  const auto=track.automation||{},vol=auto.volume||[],pan=auto.pan||[];
  if(!vol.length&&!pan.length)return;
  const points=[...vol,...pan],maxTime=Math.max(8,...points.map(p=>Number(p.time)||0))+2;
- const width=Math.max(lane.clientWidth,Math.ceil(maxTime*8*zoom+20)),height=92;
+ const width=Math.max(900,lane.clientWidth,Math.ceil(maxTime*8*zoom+20)),height=92;
  lane.style.minWidth=width+'px';
  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
  svg.setAttribute('viewBox',`0 0 ${width} ${height}`);svg.setAttribute('width',width);svg.setAttribute('height',height);
