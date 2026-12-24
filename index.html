@@ -476,7 +476,7 @@ function drawAutomationOverlay(lane,track,index){
    circle.addEventListener('pointerdown',e=>{
     e.preventDefault();e.stopPropagation();circle.setPointerCapture(e.pointerId);pushHistory();
     const move=ev=>{const rect=lane.getBoundingClientRect(),x=ev.clientX-rect.left+lane.scrollLeft;pt.time=Math.max(0,Math.round(x/(8*zoom)*10)/10);const yy=ev.clientY-rect.top;pt.value=Math.max(min,Math.min(max,min+(bottom-yy)/(bottom-top)*(max-min)));circle.setAttribute('cx',pt.time*8*zoom);circle.setAttribute('cy',y(pt.value));const line=svg.querySelector('[data-line="'+key+'"]');if(line){const current=[{time:0,value:base},...sorted].map(p=>[Math.max(0,Number(p.time)||0)*8*zoom,y(Number(p.value))]);line.setAttribute('points',current.map(p=>p.join(',')).join(' '))}};
-    const done=()=>{circle.removeEventListener('pointermove',move);circle.removeEventListener('pointerup',done);circle.removeEventListener('pointercancel',done);persist();say('Точка автоматизации изменена.')};
+    const done=()=>{circle.removeEventListener('pointermove',move);circle.removeEventListener('pointerup',done);circle.removeEventListener('pointercancel',done);persist();render();say('Точка автоматизации изменена.')};
     circle.addEventListener('pointermove',move);circle.addEventListener('pointerup',done,{once:true});circle.addEventListener('pointercancel',done,{once:true});
    });
    svg.append(circle)
