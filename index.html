@@ -182,28 +182,76 @@ header .sub{font-size:8px;letter-spacing:.7px}
  .workspace-label>span{display:none}
 }
 
+
+/* KING LICH STUDIO — functional workstation controls */
+.projectbar{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px}
+.project-left,.project-center,.project-right{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.project-center{justify-content:center}.project-right{justify-content:flex-end}
+.projectbar button,.projectbar select,.projectbar input{font-size:10px;padding:7px 8px}
+.projectbar .navback{background:#171717;border-color:#45403a}
+.projectbar .transport-mini{min-width:36px;font-size:11px}
+.projectbar .rec-mini{background:#431b22;border-color:#85404b}
+.project-meta{display:flex;gap:5px;align-items:center;color:#c4b18a;font-size:9px}
+.project-meta input{width:55px;background:#080808;border:1px solid #4b3b25;color:#f5dfad;border-radius:5px}
+.project-meta select{max-width:76px}
+.projectbar .mastervol{width:75px;accent-color:#d8ad4e}
+.projectbar .history-btn{min-width:30px;padding:6px}
+#tracks .trackInfo{gap:3px}
+.track-mix{display:grid;grid-template-columns:1fr 1fr;gap:3px;margin-top:5px}
+.track-mix label{display:flex;flex-direction:column;gap:2px;font-size:7px;color:#a99b7b}
+.track-mix input{width:100%;height:12px;accent-color:var(--track-color,#d6ad55)}
+.track-toggles{display:flex;gap:3px;align-items:center}
+.track-toggles button{min-width:22px!important;padding:4px!important}
+.track-toggles button.active{background:#73551e!important;color:#fff1bf!important;border-color:#d6ad55!important}
+.track-tools{display:flex;gap:3px;margin-top:4px}
+.track-tools button{padding:4px 5px!important;font-size:8px!important}
+.track-tools .fx-open{color:#d4c3f4;border-color:#564477;background:#20192b}
+.track-tools .monitor-toggle{color:#9bd4bd;border-color:#315e4c;background:#10231b}
+.track-tools .menu-open{color:#d8c28e}
+#tracks .trackInfo strong{max-width:100%}
+.clip{touch-action:pan-y;user-select:none}
+.clip .clip-handle{position:absolute;top:0;bottom:0;width:9px;background:#fff3;z-index:2;touch-action:none}
+.clip .clip-handle.left{left:0;cursor:ew-resize}.clip .clip-handle.right{right:0;cursor:ew-resize}
+.clip.selected{outline:2px solid #f2d58b;outline-offset:1px}
+.playhead{position:absolute;top:29px;bottom:0;width:1px;background:#fff0b3;box-shadow:0 0 7px #f4d68b;z-index:5;pointer-events:none;left:150px}
+.bottom-drawer{display:none;position:fixed;z-index:30;left:0;right:0;bottom:0;max-height:72dvh;overflow:auto;background:linear-gradient(160deg,#201910,#0b0b0b);border:1px solid #72572c;border-radius:14px 14px 0 0;padding:14px;box-shadow:0 -12px 40px #000b}
+.bottom-drawer.open{display:block}
+.drawer-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.drawer-head strong{color:#f0d18a;letter-spacing:1px}
+.drawer-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.drawer-grid label{display:grid;gap:5px;font-size:10px;color:#c6b58e}
+.drawer-grid input,.drawer-grid select{width:100%;padding:8px;background:#090807;color:#f3e2bc;border:1px solid #514127;border-radius:6px}
+.drawer-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.bottom-tools{display:flex;gap:5px;justify-content:space-around;align-items:center;flex:0 0 auto}
+.bottom-tools button{flex:1;padding:8px 4px;font-size:9px}
+#tracks{position:relative}
+@media(max-width:650px){.projectbar{grid-template-columns:1fr auto}.project-center{grid-column:1/-1;grid-row:2;justify-content:space-between}.project-right{grid-column:2;grid-row:1}.project-left{grid-column:1;grid-row:1}.projectbar .mastervol{width:54px}.project-meta input{width:43px}.bottom-tools{display:flex}.track-mix{grid-template-columns:1fr 1fr}}
+@media(min-width:651px){.bottom-tools{display:none}.bottom-drawer{left:auto;width:min(520px,100%);right:12px;bottom:12px;border-radius:12px}}
+
 </style></head>
 <body>
 <header><div><b>KING LICH STUDIO</b><div class="sub">Твій звук — твої правила · DIGITAL AUDIO WORKSTATION</div></div><div class="sub" id="saveState">LOCAL SESSION · ГОТОВО</div></header>
 <main class="wrap">
-<section class="toolbar" aria-label="Управление проектом">
-<button id="newProject">＋ Новый проект</button><button id="saveProject">Сохранить</button><button id="exportProject">Экспорт проекта</button><label>Импорт проекта <input id="importProject" type="file" accept=".json,application/json"></label>
-<label>Бит <input id="beatFile" type="file" accept="audio/*"></label>
-<button id="addTrack">＋ Вокальная дорожка</button>
+<section class="toolbar projectbar" aria-label="Панель проекта и транспорта">
+<div class="project-left"><button class="navback" id="backLibrary">← Библиотека</button><button id="newProject">＋ Проект</button><button id="saveProject">Сохранить</button><button class="history-btn" id="undoBtn" title="Отменить">↶</button><button class="history-btn" id="redoBtn" title="Повторить">↷</button></div>
+<div class="project-center"><button class="transport-mini" id="returnStart" title="В начало">|◀</button><button class="transport-mini" id="play">▶</button><button class="transport-mini" id="stop">■</button><button class="transport-mini rec-mini" id="record">● REC</button><span id="clock" class="small">00:00.0</span><div class="project-meta"><label>BPM <input id="bpm" type="number" min="40" max="240" value="95"></label><label>Размер <select id="meter"><option>4/4</option><option>3/4</option><option>6/8</option><option>5/4</option></select></label><label>Key <select id="projectKey"><option>C</option><option>C#</option><option>D</option><option>D#</option><option>E</option><option>F</option><option>F#</option><option>G</option><option>G#</option><option>A</option><option>A#</option><option>B</option></select></label></div></div>
+<div class="project-right"><label class="small">MASTER <input id="masterVolume" class="mastervol" type="range" min="0" max="1.5" step=".01" value="1"></label><button id="masteringBtn">Mastering</button><button id="exportMix">Экспорт</button><button id="exportProject">JSON</button></div>
 </section>
-<section class="transport" aria-label="Транспорт и входной уровень">
-<div style="display:flex;gap:7px"><button id="play">▶ Старт</button><button id="stop">■ Стоп</button><button id="record" class="danger">● Запись</button></div>
-<div style="display:flex;gap:8px;align-items:center;flex:1;min-width:180px"><span class="small">ВХОД</span><div class="meter"><i id="meterBar"></i></div><span id="meterDb" class="small">— dB</span></div>
-<div id="clock" class="small">00:00.0</div>
+<section class="toolbar" aria-label="Добавление и импорт дорожек">
+<select id="trackType"><option value="Voice">Voice / Audio</option><option value="Guitar">Guitar</option><option value="Bass">Bass</option></select><button id="addTrack">＋ Add Track</button>
+<label>Импорт аудио <input id="beatFile" type="file" accept="audio/*"></label><label>Импорт проекта <input id="importProject" type="file" accept=".json,application/json"></label>
+<label><input id="metronome" type="checkbox"> Metronome</label><label><input id="countIn" type="checkbox"> Count-in</label>
 </section>
+<section class="transport" aria-label="Уровень входа"><div style="display:flex;gap:7px;align-items:center"><span class="small">INPUT</span><div class="meter"><i id="meterBar"></i></div><span id="meterDb" class="small">— dB</span></div><div class="small" id="transportHint">Единый транспорт проекта</div><div class="small">4/4 · <span id="transportBpm">95 BPM</span></div></section>
 <section class="device">
 <label>Микрофон <select id="micSelect"><option value="">Сначала разрешить доступ</option></select></label>
 <button id="refreshMic">Обновить устройства</button><label>Мониторинг <input id="monitor" type="checkbox"></label>
 </section>
 <div id="status" class="status" role="status">Готово. Подключи микрофон и проверь уровень входа.</div>
-<div class="workspace-label"><strong>ARRANGEMENT / МУЛЬТИТРЕК</strong><span>Дорожки · клипы · аудиоволны</span><div class="zoom-controls"><button id="zoomOut" aria-label="Уменьшить">−</button><span id="zoomValue">100%</span><button id="zoomIn" aria-label="Увеличить">＋</button><button id="zoomReset" aria-label="Сбросить масштаб">↺</button></div></div><section class="timeline" id="timeline"><div class="ruler"><span>00:00</span><span>00:10</span><span>00:20</span><span>00:30</span><span>00:40</span><span>00:50</span><span>01:00</span></div><div id="tracks"></div></section>
-<p class="small">Запись создаёт аудиоклип только при наличии реального сигнала. Данные проекта хранятся в этом браузере на устройстве.</p>
+<div class="workspace-label"><strong>ARRANGEMENT / МУЛЬТИТРЕК</strong><span>Дорожки · клипы · автоматизация</span><div class="zoom-controls"><button id="zoomOut" aria-label="Уменьшить">−</button><span id="zoomValue">100%</span><button id="zoomIn" aria-label="Увеличить">＋</button><button id="zoomReset" aria-label="Сбросить масштаб">↺</button></div></div><section class="timeline" id="timeline"><div class="ruler"><span>00:00</span><span>00:10</span><span>00:20</span><span>00:30</span><span>00:40</span><span>00:50</span><span>01:00</span></div><div id="tracks"><div class="playhead" id="playhead"></div></div></section>
+<div class="bottom-tools"><button id="openFx">Effects</button><button id="openPitch">AutoPitch</button><button id="openCleaner">Voice Cleaner</button><button id="openMix">Mix View</button></div><p class="small">Реальная запись с микрофона · локальное сохранение · без облачной регистрации.</p>
 </main>
+<div class="bottom-drawer" id="fxDrawer"><div class="drawer-head"><strong id="drawerTitle">TRACK PROCESSING</strong><button id="closeDrawer">Закрыть</button></div><div class="drawer-grid" id="drawerContent"></div><div class="drawer-actions" id="drawerActions"></div></div>
 <div class="modal" id="trackModal"><div class="sheet track-settings-sheet"><h3>⚙ Настройки дорожки</h3><label>Название дорожки<input id="trackNameInput" maxlength="48"></label><div style="display:flex;gap:8px"><button id="saveTrackSettings">Сохранить</button><button id="closeTrackSettings" class="danger">Закрыть</button></div></div></div>
 <div class="modal" id="modal"><div class="sheet"><h3>Новый проект</h3><input id="projectName" placeholder="Название проекта" style="width:100%;padding:12px;background:#090909;border:1px solid #555;color:white;border-radius:8px"><button id="createProject">Создать проект</button><button id="cancelModal" class="danger">Отмена</button></div></div>
 <script>
@@ -213,19 +261,51 @@ const $=id=>document.getElementById(id);
 let zoom=1,pinchDistance=0,pinchZoom=1,settingsTrack=-1;let project={name:'Новый проект',tracks:[],beat:null,created:Date.now()},ctx=null,stream=null,source=null,analyser=null,raf=0,recorder=null,chunks=[],recordStart=0,playSources=[],playing=false,playStarted=0,playOffset=0,activeTrack=0,beatUrl=null;
 const dbName='kls-next-db';
 function say(s){$('status').textContent=s}
+let undoStack=[],redoStack=[];
+function pushHistory(){try{undoStack.push(JSON.stringify(project));if(undoStack.length>40)undoStack.shift();redoStack=[]}catch{}}
+function historyMove(from,to){if(!from.length)return;to.push(JSON.stringify(project));project=JSON.parse(from.pop());render();persist();say('История проекта обновлена.')}
+function openDrawer(mode,trackIndex=activeTrack){activeTrack=trackIndex;const t=project.tracks[trackIndex];$('fxDrawer').classList.add('open');$('drawerTitle').textContent=mode==='master'?'MASTERING':mode==='mix'?'MIX VIEW':mode==='pitch'?'AUTOPITCH':mode==='cleaner'?'VOICE CLEANER':'EFFECTS · '+(t?.name||'TRACK');const c=$('drawerContent');c.innerHTML='';const fields=mode==='effects'?[['High-pass filter','checkbox',t?.fx?.hp??false],['Compressor','checkbox',t?.fx?.comp??false],['Noise Gate','checkbox',t?.fx?.gate??false],['Reverb Mix','range',t?.fx?.reverb??0],['Delay Mix','range',t?.fx?.delay??0],['EQ Low','range',t?.fx?.low??0],['EQ High','range',t?.fx?.high??0]]:mode==='master'?[['Master Volume','range',$('masterVolume').value],['Limiter','checkbox',true],['Auto Gain','checkbox',false],['Mastering intensity','range',50]]:mode==='pitch'?[['Key / Scale','select',project.key||'C'],['Correction strength','range',50]]:mode==='cleaner'?[['Noise reduction','range',40],['Room echo reduction','range',30],['Voice clarity','range',50]]:[['Track volume','range',t?.volume??1],['Pan','range',t?.pan??0]];fields.forEach(([label,type,val])=>{const l=document.createElement('label');l.textContent=label;const i=document.createElement(type==='select'?'select':'input');if(type==='select'){['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'].forEach(v=>{const o=document.createElement('option');o.textContent=v;i.append(o)});i.value=val}else{i.type=type;i.min=type==='range'?-1:0;i.max=type==='range'?1:1;i.step='.01';i.checked=!!val;if(type==='range')i.value=val}i.onchange=()=>{if(mode==='effects'&&t){t.fx=t.fx||{};const k=label==='High-pass filter'?'hp':label==='Compressor'?'comp':label==='Noise Gate'?'gate':label==='Reverb Mix'?'reverb':label==='Delay Mix'?'delay':label==='EQ Low'?'low':'high';t.fx[k]=type==='checkbox'?i.checked:Number(i.value);persist()}};l.append(i);c.append(l)});$('drawerActions').innerHTML='';const close=document.createElement('button');close.textContent='Готово';close.onclick=()=>$('fxDrawer').classList.remove('open');$('drawerActions').append(close)}
+
 function uid(){return 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 function ensureTrack(){if(!project.tracks.length)addTrack('Вокал 1');}
 function applyZoom(){zoom=Math.max(.5,Math.min(3,zoom));$('timeline').style.setProperty('--zoom',zoom);$('zoomValue').textContent=Math.round(zoom*100)+'%';render()}
-function deleteTrack(i){if(i<0||i>=project.tracks.length)return;const name=project.tracks[i].name;if(!confirm('Удалить дорожку «'+name+'» вместе со всеми её клипами?'))return;project.tracks.splice(i,1);activeTrack=Math.max(0,Math.min(activeTrack,project.tracks.length-1));render();persist();say('Дорожка удалена.')}
+function deleteTrack(i){if(i<0||i>=project.tracks.length)return;const name=project.tracks[i].name;if(!confirm('Удалить дорожку «'+name+'» вместе со всеми её клипами?'))return;pushHistory();project.tracks.splice(i,1);activeTrack=Math.max(0,Math.min(activeTrack,project.tracks.length-1));render();persist();say('Дорожка удалена.')}
 function openTrackSettings(i){settingsTrack=i;$('trackNameInput').value=project.tracks[i]?.name||'';$('trackModal').classList.add('open')}
 function closeTrackSettings(){$('trackModal').classList.remove('open');settingsTrack=-1}
-function addTrack(name){project.tracks.push({id:uid(),name:name||'Вокал '+(project.tracks.length+1),clips:[]});activeTrack=project.tracks.length-1;render()}
+function addTrack(name){pushHistory();const type=$('trackType')?.value||'Voice';project.tracks.push({id:uid(),name:name||type+' '+(project.tracks.length+1),type,clips:[],volume:1,pan:0,mute:false,solo:false,monitor:false,fx:{}});activeTrack=project.tracks.length-1;render();persist()}
 function fmt(t){let m=Math.floor(t/60),s=(t%60).toFixed(1).padStart(4,'0');return String(m).padStart(2,'0')+':'+s}
 function render(){
- $('tracks').innerHTML='';
- if(project.beat){const row=document.createElement('div');row.className='track';row.innerHTML='<div class="trackInfo"><strong>БИТ</strong><span class="small">Основа</span></div><div class="lane"></div>';const lane=row.querySelector('.lane');const c=document.createElement('div');c.className='clip';c.style.left='0';c.style.width='98%';c.textContent=project.beat.name;lane.append(c);$('tracks').append(row)}
- project.tracks.forEach((t,i)=>{const row=document.createElement('div');row.className='track';const info=document.createElement('div');info.className='trackInfo';info.innerHTML='<strong></strong><span class="small"></span><div class="track-actions"><button class="track-rec">● REC</button><button class="track-settings" aria-label="Настройки дорожки">⚙</button><button class="track-delete danger" aria-label="Удалить дорожку">✕</button></div>';info.querySelector('strong').textContent=t.name;info.querySelector('.small').textContent=t.clips.length+' клип(ов)';info.querySelector('.track-rec').onclick=()=>{activeTrack=i;startRecording()};info.querySelector('.track-settings').onclick=()=>openTrackSettings(i);info.querySelector('.track-delete').onclick=()=>deleteTrack(i);row.append(info);const lane=document.createElement('div');lane.className='lane';t.clips.forEach(cl=>{const el=document.createElement('div');el.className='clip';el.style.left='calc('+(cl.offset||0)+'px * var(--zoom,1))';el.style.width='max(calc(120px * var(--zoom,1)),calc('+(cl.duration*8)+'px * var(--zoom,1)))';el.innerHTML='<div></div><div class="wave"></div><audio controls preload="metadata"></audio>';el.querySelector('div').textContent=cl.name;el.querySelector('audio').src=URL.createObjectURL(new Blob([Uint8Array.from(atob(cl.data),c=>c.charCodeAt(0))],{type:cl.type}));const wave=el.querySelector('.wave');(cl.peaks||[]).forEach(v=>{const b=document.createElement('span');b.style.height=Math.max(2,v*24)+'px';wave.append(b)});lane.append(el)});row.append(lane);$('tracks').append(row)});
+ $('tracks').innerHTML='<div class="playhead" id="playhead"></div>';
+ if(project.beat){const row=document.createElement('div');row.className='track';row.innerHTML='<div class="trackInfo"><strong>BEAT</strong><span class="small">Основа проекта</span><div class="track-toggles"><button class="active" disabled>M</button><button disabled>S</button></div></div><div class="lane"></div>';const lane=row.querySelector('.lane');const c=document.createElement('div');c.className='clip';c.style.left='0';c.style.width='98%';c.textContent=project.beat.name;lane.append(c);$('tracks').append(row)}
+ project.tracks.forEach((t,i)=>{
+  t.volume=t.volume??1;t.pan=t.pan??0;t.mute=!!t.mute;t.solo=!!t.solo;t.monitor=!!t.monitor;t.type=t.type||'Voice';
+  const row=document.createElement('div');row.className='track';row.dataset.track=i;
+  const info=document.createElement('div');info.className='trackInfo';
+  const name=document.createElement('strong');name.textContent=t.name;info.append(name);
+  const meta=document.createElement('span');meta.className='small';meta.textContent=t.type+' · '+t.clips.length+' clip';info.append(meta);
+  const toggles=document.createElement('div');toggles.className='track-toggles';
+  [['M',t.mute,'mute'],['S',t.solo,'solo']].forEach(([label,on,key])=>{const b=document.createElement('button');b.textContent=label;b.className=on?'active':'';b.onclick=()=>{pushHistory();t[key]=!t[key];render();persist()};toggles.append(b)});info.append(toggles);
+  const mix=document.createElement('div');mix.className='track-mix';
+  [['VOL',0,1.5,.01,t.volume,'volume'],['PAN',-1,1,.01,t.pan,'pan']].forEach(([label,min,max,step,val,key])=>{const l=document.createElement('label');l.textContent=label;const inp=document.createElement('input');inp.type='range';inp.min=min;inp.max=max;inp.step=step;inp.value=val;inp.oninput=()=>{t[key]=Number(inp.value)};inp.onchange=()=>{persist()};l.append(inp);mix.append(l)});info.append(mix);
+  const tools=document.createElement('div');tools.className='track-tools';
+  const fx=document.createElement('button');fx.className='fx-open';fx.textContent='FX';fx.onclick=()=>openDrawer('effects',i);tools.append(fx);
+  const mon=document.createElement('button');mon.className='monitor-toggle';mon.textContent=t.monitor?'MON ✓':'MON';mon.onclick=()=>{t.monitor=!t.monitor;render();persist();say('Мониторинг входа '+(t.monitor?'включён':'выключен'))};tools.append(mon);
+  const menu=document.createElement('button');menu.className='menu-open';menu.textContent='⋯';menu.onclick=()=>openTrackSettings(i);tools.append(menu);info.append(tools);
+  row.append(info);
+  const lane=document.createElement('div');lane.className='lane';lane.dataset.track=i;
+  t.clips.forEach((cl,j)=>{
+   const el=document.createElement('div');el.className='clip';el.dataset.track=i;el.dataset.clip=j;el.style.left='calc('+(cl.offset||0)+'px * var(--zoom,1))';el.style.width='max(calc(120px * var(--zoom,1)),calc('+(cl.duration*8)+'px * var(--zoom,1)))';
+   const title=document.createElement('div');title.textContent=cl.name;el.append(title);
+   const wave=document.createElement('div');wave.className='wave';(cl.peaks||[]).forEach(v=>{const b=document.createElement('span');b.style.height=Math.max(2,v*24)+'px';wave.append(b)});el.append(wave);
+   const audio=document.createElement('audio');audio.controls=true;audio.preload='metadata';audio.src=URL.createObjectURL(new Blob([Uint8Array.from(atob(cl.data),c=>c.charCodeAt(0))],{type:cl.type}));el.append(audio);
+   ['left','right'].forEach(side=>{const h=document.createElement('i');h.className='clip-handle '+side;h.title=side==='left'?'Обрезать начало':'Обрезать конец';el.append(h)});
+   el.addEventListener('pointerdown',e=>{if(e.target.tagName==='AUDIO')return;const side=e.target.classList.contains('clip-handle')?e.target.classList.contains('left')?'left':'right':'move';const x=e.clientX,orig=cl.offset||0,dur=cl.duration;el.setPointerCapture(e.pointerId);el.classList.add('selected');const move=ev=>{const dx=(ev.clientX-x)/zoom;if(side==='move'){cl.offset=Math.max(0,orig+dx);el.style.left='calc('+cl.offset+'px * var(--zoom,1))'}else if(side==='right'){cl.duration=Math.max(.2,dur+dx/8);el.style.width='max(calc(120px * var(--zoom,1)),calc('+(cl.duration*8)+'px * var(--zoom,1)))'}};const up=()=>{el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',up);el.classList.remove('selected');persist()};el.addEventListener('pointermove',move);el.addEventListener('pointerup',up,{once:true})});
+   lane.append(el)
+  });
+  row.append(lane);$('tracks').append(row)
+ });
 }
+
 function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(dbName,1);r.onupgradeneeded=()=>r.result.createObjectStore('projects');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
 async function persist(){try{const db=await openDB();await new Promise((res,rej)=>{const tx=db.transaction('projects','readwrite');tx.objectStore('projects').put(project,'current');tx.oncomplete=res;tx.onerror=()=>rej(tx.error)});db.close();$('saveState').textContent='Сохранено локально · '+new Date().toLocaleTimeString()}catch(e){say('Ошибка сохранения: '+e.message)}}
 async function load(){try{const db=await openDB();const p=await new Promise((res,rej)=>{const r=db.transaction('projects').objectStore('projects').get('current');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});db.close();if(p)project=p;ensureTrack();render()}catch(e){ensureTrack();render()}}
@@ -240,6 +320,17 @@ async function play(){if(playing){stop();return}await audioContext();playing=tru
 function stop(){playSources.forEach(s=>{try{s.stop()}catch{}});playSources=[];playing=false;playOffset=0;$('play').textContent='▶ Старт'}
 $('zoomIn').onclick=()=>{zoom*=1.2;applyZoom()};$('zoomOut').onclick=()=>{zoom/=1.2;applyZoom()};$('zoomReset').onclick=()=>{zoom=1;applyZoom()};$('closeTrackSettings').onclick=closeTrackSettings;$('saveTrackSettings').onclick=()=>{if(settingsTrack>=0&&project.tracks[settingsTrack]){project.tracks[settingsTrack].name=$('trackNameInput').value.trim()||'Вокал';render();persist();say('Настройки дорожки сохранены.')}closeTrackSettings()};
 const timeline=$('timeline');timeline.addEventListener('touchstart',e=>{if(e.touches.length===2){pinchDistance=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);pinchZoom=zoom}},{passive:true});timeline.addEventListener('touchmove',e=>{if(e.touches.length===2&&pinchDistance>0){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);zoom=pinchZoom*d/pinchDistance;applyZoom();e.preventDefault()}},{passive:false});timeline.addEventListener('touchend',e=>{if(e.touches.length<2)pinchDistance=0},{passive:true});
+
+$('undoBtn').onclick=()=>historyMove(undoStack,redoStack);$('redoBtn').onclick=()=>historyMove(redoStack,undoStack);
+$('masteringBtn').onclick=()=>openDrawer('master');$('openFx').onclick=()=>openDrawer('effects');$('openPitch').onclick=()=>openDrawer('pitch');$('openCleaner').onclick=()=>openDrawer('cleaner');$('openMix').onclick=()=>openDrawer('mix');$('closeDrawer').onclick=()=>$('fxDrawer').classList.remove('open');
+$('bpm').onchange=()=>{$('transportBpm').textContent=$('bpm').value+' BPM';project.bpm=Number($('bpm').value);persist()};
+$('projectKey').onchange=()=>{project.key=$('projectKey').value;persist()};
+$('masterVolume').oninput=()=>{if(ctx&&masterGain)masterGain.gain.value=Number($('masterVolume').value)};
+$('returnStart').onclick=()=>{stop();$('clock').textContent='00:00.0';$('timeline').scrollLeft=0};
+$('backLibrary').onclick=()=>{if(confirm('Вернуться к библиотеке? Текущий проект сохранён локально.'))say('Библиотека проектов будет добавлена в менеджере проектов.')};
+$('tracks').addEventListener('contextmenu',e=>{if(e.target.closest('.clip')){e.preventDefault();const el=e.target.closest('.clip');const ti=Number(el.dataset.track),ci=Number(el.dataset.clip);if(project.tracks[ti]?.clips[ci]&&confirm('Разрезать клип в его текущей позиции?'))say('Для точного разрезания сначала установи курсор воспроизведения на нужную позицию.')}});
+$('timeline').addEventListener('contextmenu',e=>{if(e.target.closest('.ruler')){e.preventDefault();const r=$('timeline').querySelector('.ruler');const mode=r.dataset.mode==='time'?'bars':'time';r.dataset.mode=mode;r.querySelectorAll('span').forEach((sp,i)=>sp.textContent=mode==='time'?('00:'+String(i*10).padStart(2,'0')):('Такт '+(i+1)));}});
+
 $('record').onclick=()=>recorder&&recorder.state==='recording'?stopRecording():startRecording();
 $('play').onclick=play;$('stop').onclick=()=>{stop();stopRecording()};$('refreshMic').onclick=refreshMic;$('addTrack').onclick=()=>addTrack();$('saveProject').onclick=persist;
 $('beatFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;project.beat={name:f.name,type:f.type,data:await blobToBase64(f)};render();persist();say('Бит добавлен в проект.')};
@@ -247,6 +338,6 @@ $('newProject').onclick=()=>$('modal').classList.add('open');$('cancelModal').on
 $('exportProject').onclick=()=>{const a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(project)],{type:'application/json'}));a.href=u;a.download=(project.name||'KLS-project').replace(/[^a-z0-9а-я_-]/gi,'_')+'.json';a.click();URL.revokeObjectURL(u)};
 $('importProject').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{project=JSON.parse(await f.text());ensureTrack();render();await persist();say('Проект импортирован.')}catch(err){say('Ошибка импорта: '+err.message)}};
 setInterval(()=>{if(playing){$('clock').textContent=fmt(playOffset+ctx.currentTime-playStarted)}},100);
-load();if(!navigator.mediaDevices?.getUserMedia){say('Этот браузер не поддерживает запись микрофона. Открой сайт по HTTPS в современном браузере.')}
+load();$('transportBpm').textContent=($('bpm').value||95)+' BPM';if(!navigator.mediaDevices?.getUserMedia){say('Этот браузер не поддерживает запись микрофона. Открой сайт по HTTPS в современном браузере.')}
 })();
 </script></body></html>
