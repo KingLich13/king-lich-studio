@@ -352,6 +352,25 @@ header .sub{font-size:7px}
  .wrap>p.small{display:none}
 }
 
+
+/* Restore the visible vertical playhead across every timeline lane */
+#tracks{position:relative!important}
+#tracks>.playhead{
+ position:absolute!important;
+ display:block!important;
+ top:0!important;
+ bottom:0!important;
+ height:auto!important;
+ width:0!important;
+ border-left:2px solid #fff0b3!important;
+ background:transparent!important;
+ box-shadow:0 0 6px 1px #e8c77a,0 0 14px #d6a94b88!important;
+ z-index:20!important;
+ pointer-events:none!important;
+ opacity:1!important;
+ visibility:visible!important;
+}
+
 </style></head>
 <body>
 <header><div><b>KING LICH STUDIO</b><div class="sub">Твій звук — твої правила · DIGITAL AUDIO WORKSTATION</div></div><div class="sub" id="saveState">LOCAL SESSION · ГОТОВО</div></header>
