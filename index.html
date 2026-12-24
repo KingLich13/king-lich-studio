@@ -385,6 +385,91 @@ header .sub{font-size:7px}
 #tracks>.playhead .playhead-handle:active{transform:scale(1.12)}
 /* Interactive automation curves */
 .lane{position:relative}.lane>svg{max-width:none}.lane>svg circle{filter:drop-shadow(0 1px 2px #000)}
+
+/* ANDROID-FIRST MOBILE WORKSPACE REFINEMENT */
+@media(max-width:650px){
+ :root{--track-head:136px;--timeline-unit:8px}
+ html,body{width:100%;height:100%;height:100dvh;overflow:hidden}
+ body{overscroll-behavior:none}
+ header{flex:0 0 48px;height:48px;min-height:48px;padding:0 9px}
+ header>div:first-child:before{width:28px;height:28px;font-size:17px}
+ header b{font-size:11px;letter-spacing:1.1px}
+ header .sub{display:none}
+ #saveState{font-size:7px;padding:4px 5px}
+ .wrap{height:calc(100dvh - 48px);padding:5px 5px calc(5px + env(safe-area-inset-bottom));gap:4px}
+ .projectbar{display:flex;flex-wrap:nowrap;align-items:center;gap:5px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;flex:0 0 auto;min-height:42px;padding:4px 5px;touch-action:pan-x}
+ .projectbar::-webkit-scrollbar,.toolbar:not(.projectbar)::-webkit-scrollbar,.bottom-tools::-webkit-scrollbar{display:none}
+ .project-left,.project-center,.project-right{display:flex;flex:0 0 auto;flex-wrap:nowrap;gap:4px;align-items:center}
+ .project-center{justify-content:flex-start}
+ .project-right{padding-left:5px;border-left:1px solid #493a25}
+ .projectbar button{flex:0 0 auto;min-height:31px;padding:5px 7px;font-size:9px;white-space:nowrap}
+ .project-meta{flex:0 0 auto;gap:4px}
+ .project-meta label{font-size:8px;white-space:nowrap}
+ .project-meta input{width:39px;font-size:9px;padding:4px}
+ .project-meta select{max-width:55px;font-size:9px;padding:4px}
+ .projectbar .mastervol{width:48px}
+ .project-right>label{white-space:nowrap;font-size:8px}
+ .project-right select{max-width:86px;font-size:8px;padding:4px}
+ .toolbar[aria-label="Добавление и импорт дорожек"]{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;flex:0 0 auto;min-height:35px;padding:4px 5px;gap:5px;touch-action:pan-x}
+ .toolbar[aria-label="Добавление и импорт дорожек"]>*{flex:0 0 auto}
+ .toolbar[aria-label="Добавление и импорт дорожек"] button,.toolbar[aria-label="Добавление и импорт дорожек"] select{font-size:8px;padding:5px 6px;max-width:100px}
+ .toolbar[aria-label="Добавление и импорт дорожек"] label{font-size:8px;white-space:nowrap}
+ .toolbar[aria-label="Добавление и импорт дорожек"] input[type=file]{width:76px;max-width:76px;font-size:7px}
+ .transport{min-height:35px;padding:4px 6px;grid-template-columns:minmax(0,1fr) auto;gap:5px;flex:0 0 auto}
+ .transport>div:first-child{min-width:0;gap:5px!important}
+ #transportHint{display:none}
+ .transport>div:nth-child(2){display:none}
+ .transport>div:last-child{font-size:8px;white-space:nowrap}
+ .meter{min-width:30px;height:9px}
+ .device{min-height:30px;flex:0 0 auto;flex-wrap:nowrap;padding:3px 5px;gap:5px;overflow-x:auto}
+ .device:before{font-size:7px;white-space:nowrap;padding:0 4px 0 0}
+ .device label{font-size:8px;white-space:nowrap}
+ .device select{max-width:105px;font-size:8px;padding:4px}
+ #refreshMic{font-size:8px;padding:4px 5px;white-space:nowrap}
+ #status{flex:0 0 auto;min-height:14px;font-size:8px;padding:1px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .workspace-label{flex:0 0 auto;min-height:23px;padding:1px 2px;gap:4px}
+ .workspace-label strong{font-size:8px;letter-spacing:.8px;white-space:nowrap}
+ .workspace-label>span{display:none}
+ .zoom-controls{margin-left:auto;gap:3px}
+ .zoom-controls button{min-width:27px;min-height:25px;padding:2px 6px;font-size:11px}
+ .zoom-controls #zoomValue{font-size:8px;min-width:31px}
+ .timeline{flex:1 1 0;min-height:100px;max-height:none;touch-action:none;overscroll-behavior:contain}
+ .ruler{height:27px;min-width:calc(var(--track-head) + 1080px)!important;grid-template-columns:var(--track-head) repeat(12,90px);font-size:8px}
+ .ruler:before{font-size:7px;padding-left:6px}
+ #tracks{min-width:calc(var(--track-head) + 1080px)!important}
+ .track{grid-template-columns:var(--track-head) minmax(1080px,1fr)!important;min-height:88px}
+ .trackInfo{width:var(--track-head);min-width:var(--track-head);padding:6px 5px}
+ .trackInfo strong{font-size:9px;line-height:1.15}
+ .trackInfo .small{font-size:7px}
+ .track-mix{gap:2px;margin-top:3px}
+ .track-mix label{font-size:6px}
+ .track-mix input{height:10px}
+ .track-toggles button,.track-tools button{min-width:20px!important;padding:3px 4px!important;font-size:7px!important}
+ .track-tools{gap:2px;margin-top:3px}
+ .lane{width:1080px;min-width:1080px;min-height:88px;background-size:calc(var(--timeline-unit) * 15) 100%,100% 100%}
+ .clip{height:62px;top:12px;padding:3px 5px}
+ .clip>div:first-child{font-size:7px}
+ .wave{height:31px;margin-top:2px}
+ .wave span{width:2px;min-width:2px}
+ .playhead{left:var(--track-head);top:0}
+ .bottom-tools{display:flex;flex:0 0 auto;justify-content:flex-start;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;gap:4px;padding:4px;touch-action:pan-x}
+ .bottom-tools button{flex:0 0 auto;min-width:75px;min-height:33px;padding:6px 8px;font-size:8px;white-space:nowrap}
+ .bottom-drawer{max-height:calc(78dvh - env(safe-area-inset-bottom));padding:12px 10px calc(12px + env(safe-area-inset-bottom));border-radius:13px 13px 0 0}
+ .drawer-head{position:sticky;top:-12px;background:#17120d;padding:7px 0;z-index:2}
+ .drawer-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .drawer-grid label{font-size:9px}
+ .drawer-grid input,.drawer-grid select{min-height:36px;font-size:12px}
+ .drawer-actions button{min-height:36px}
+ .modal{padding:8px}
+ .sheet{max-height:88dvh;overflow:auto;padding:13px}
+}
+@media(max-width:380px){
+ .projectbar button{padding:5px;font-size:8px}
+ .project-meta label{font-size:7px}
+ .project-meta input{width:34px}
+ .bottom-tools button{min-width:69px}
+ .trackInfo{padding-left:4px;padding-right:4px}
+}
 </style></head>
 <body>
 <header><div><b>KING LICH STUDIO</b><div class="sub">Твій звук — твої правила · DIGITAL AUDIO WORKSTATION</div></div><div class="sub" id="saveState">LOCAL SESSION · ГОТОВО</div></header>
@@ -433,11 +518,11 @@ function openDrawer(mode,trackIndex=activeTrack){
   const value=document.createElement('input');value.type='range';value.min='-24';value.max='12';value.step='.5';value.value=String(cl.gainDb);
   const readout=document.createElement('strong');readout.textContent=(cl.gainDb>0?'+':'')+cl.gainDb.toFixed(1)+' dB';
   const numberLabel=document.createElement('label');numberLabel.textContent='Уровень клипа (dB)';const number=document.createElement('input');number.type='number';number.min='-24';number.max='12';number.step='.5';number.value=String(cl.gainDb);numberLabel.append(number);
-  let saveTimer=0;const apply=raw=>{const v=Math.max(-24,Math.min(12,Number(raw)||0));cl.gainDb=Math.round(v*2)/2;value.value=String(cl.gainDb);number.value=String(cl.gainDb);readout.textContent=(cl.gainDb>0?'+':'')+cl.gainDb.toFixed(1)+' dB';persist();render();say('Громкость выбранного клипа: '+readout.textContent)};
+  let gainHistorySaved=false;const apply=raw=>{const v=Math.max(-24,Math.min(12,Number(raw)||0));if(!gainHistorySaved){pushHistory();gainHistorySaved=true}cl.gainDb=Math.round(v*2)/2;value.value=String(cl.gainDb);number.value=String(cl.gainDb);readout.textContent=(cl.gainDb>0?'+':'')+cl.gainDb.toFixed(1)+' dB';persist();render();say('Громкость выбранного клипа: '+readout.textContent)};
   value.oninput=()=>{const v=Number(value.value);readout.textContent=(v>0?'+':'')+v.toFixed(1)+' dB';number.value=String(v)};
   value.onchange=()=>apply(value.value);number.onchange=()=>apply(number.value);
   c.append(readout,value,numberLabel);
-  const reset=document.createElement('button');reset.textContent='Сбросить до 0 dB';reset.onclick=()=>{pushHistory();apply(0);say('Громкость клипа сброшена до 0 dB.')};c.append(reset);
+  const reset=document.createElement('button');reset.textContent='Сбросить до 0 dB';reset.onclick=()=>{apply(0);say('Громкость клипа сброшена до 0 dB.')};c.append(reset);
  }else if(mode==='fade'&&selectedClip){
   const cl=project.tracks[selectedClip.track]?.clips[selectedClip.clip];
   if(!cl){say('Выбранный клип больше не существует.');$('fxDrawer').classList.remove('open');return}
