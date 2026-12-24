@@ -1,9 +1,9 @@
 {
   "name": "KING LICH STUDIO",
-  "short_name": "KL STUDIO",
+  "short_name": "KLS",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#09090d",
-  "theme_color": "#09090d",
-  "description": "Mobile multitrack audio studio"
+  "background_color": "#100d0f",
+  "theme_color": "#100d0f",
+  "icons": []
 }

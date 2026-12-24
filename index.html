@@ -2,100 +2,93 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#09090d">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#100d0f">
+<meta name="description" content="KING LICH STUDIO — твій звук, твої правила">
 <link rel="manifest" href="manifest.webmanifest">
 <title>KING LICH STUDIO</title>
 <style>
-:root{--bg:#09090d;--panel:#14141c;--panel2:#1c1c27;--gold:#d7ad55;--muted:#888895;--line:#30303d;--cyan:#55c8d8}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f1e9;font:14px system-ui,Arial;overflow:hidden}
-button,input{font:inherit}button{border:1px solid #393947;background:#22222d;color:#eee;border-radius:9px;padding:9px 12px}
-button:active{transform:scale(.98)}button.primary{background:#8b6422;border-color:#c99a42;color:white}button:disabled{opacity:.35}
-header{height:54px;background:#111118;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:9px;padding:0 12px}
-.brand{font-weight:900;letter-spacing:1px;color:var(--gold);white-space:nowrap}.brand small{color:#eee;font-weight:500}
-#projectName{background:transparent;color:#eee;border:0;min-width:0;width:100%;font-size:13px}
-.toolbar{display:flex;gap:7px;align-items:center;overflow-x:auto;padding:9px 10px;background:#101017;border-bottom:1px solid var(--line);white-space:nowrap}
-.toolbar button{flex-shrink:0}.transport{display:flex;align-items:center;gap:7px}
-#time{font-variant-numeric:tabular-nums;color:var(--gold);min-width:68px;text-align:center;font-weight:700}
-main{height:calc(100dvh - 160px);display:flex;flex-direction:column;min-height:0}
-.rulerwrap{display:flex;flex-shrink:0;background:#101017;border-bottom:1px solid var(--line);height:34px}
-.rulerlabel{width:112px;flex-shrink:0;border-right:1px solid var(--line)}
-#ruler{height:34px;overflow:hidden;position:relative;flex:1}
-#ruler canvas{display:block}
-#workspace{overflow:auto;flex:1;position:relative;touch-action:pan-x pan-y}
-.track{display:flex;min-height:104px;border-bottom:1px solid var(--line);background:#111119}
-.trackhead{width:112px;flex-shrink:0;background:#171720;border-right:1px solid var(--line);padding:8px;display:flex;flex-direction:column;gap:6px;position:sticky;left:0;z-index:3}
-.tracktitle{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.trackcontrols{display:flex;gap:4px}.trackcontrols button{padding:4px 6px;font-size:11px}
-.lane{position:relative;min-width:2400px;flex:1;height:104px;background-image:linear-gradient(to right,transparent 99%,#282834 100%);background-size:100px 100%;touch-action:pan-y}
-.clip{position:absolute;top:10px;height:82px;min-width:24px;border:1px solid #4b8794;border-radius:6px;overflow:hidden;background:#16343c;touch-action:none;user-select:none}
-.clip.selected{outline:2px solid var(--gold);outline-offset:1px}
-.clip canvas{width:100%;height:100%;display:block;opacity:.92;pointer-events:none}
-.clipname{position:absolute;top:3px;left:7px;font-size:10px;color:#d8f4f6;text-shadow:0 1px 2px #000;pointer-events:none;z-index:2}
-.fade{position:absolute;top:0;bottom:0;width:18px;z-index:4;touch-action:none}
-.fade.in{left:0;cursor:ew-resize;background:linear-gradient(90deg,#d7ad5577,transparent)}
-.fade.out{right:0;cursor:ew-resize;background:linear-gradient(270deg,#d7ad5577,transparent)}
-.fade:after{content:"";position:absolute;top:0;bottom:0;width:2px;background:var(--gold);left:8px}
-.playhead{position:absolute;top:0;bottom:0;width:2px;background:#ff5656;z-index:5;pointer-events:none}
-.playhead:before{content:"";position:absolute;top:0;left:-5px;border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid #ff5656}
-footer{height:72px;background:#111118;border-top:1px solid var(--line);padding:8px 10px;display:flex;gap:8px;align-items:center;overflow-x:auto}
-footer .hint{font-size:11px;color:var(--muted);min-width:180px}
-#empty{padding:28px 18px;text-align:center;color:var(--muted);line-height:1.7}
-#toast{position:fixed;bottom:82px;left:50%;transform:translateX(-50%);background:#292936;padding:9px 14px;border-radius:10px;display:none;z-index:20}
-#zoom{width:100px;accent-color:var(--gold)}
-@media(min-width:800px){.trackhead{width:150px}.rulerlabel{width:150px}.lane{min-width:4000px}}
+:root{--bg:#100d0f;--panel:#1b1518;--panel2:#241b1f;--line:#49343a;--gold:#d5ad55;--gold2:#f0d58e;--red:#8f303e;--text:#f4eee5;--muted:#b6a7a1;--green:#4caf78}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,Segoe UI,sans-serif}
+button,input,textarea,select{font:inherit}button{background:#302329;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer}button:hover{border-color:var(--gold)}button:disabled{opacity:.4;cursor:not-allowed}
+.top{height:58px;display:flex;align-items:center;justify-content:space-between;padding:8px 14px;background:#171114;border-bottom:1px solid var(--line);gap:12px;position:sticky;top:0;z-index:5}
+.brand{font-weight:900;letter-spacing:1px;color:var(--gold);font-size:18px}.brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:2px}
+.topright{display:flex;gap:7px;align-items:center}.status{font-size:11px;color:var(--green)}
+.app{padding:10px;max-width:1800px;margin:auto}.toolbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;background:var(--panel);padding:9px;border:1px solid var(--line);border-radius:10px 10px 0 0}
+.toolbar .spacer{flex:1}.gold{background:linear-gradient(#dfbd6a,#a87b2c);color:#21170b;border:0;font-weight:800}.danger{background:#642a35;border-color:#8e3a49}.transport{display:flex;gap:6px}.transport button{min-width:56px;font-weight:800}
+.projectname{background:#100d0f;color:var(--text);border:1px solid var(--line);padding:8px;border-radius:7px;width:180px}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr);border:1px solid var(--line);border-top:0;background:#151114}
+.ruler{height:34px;background:#20181c;border-bottom:1px solid var(--line);position:relative;margin-left:220px;overflow:hidden;white-space:nowrap;color:var(--muted);font-size:11px}
+.ruler span{display:inline-block;width:100px;padding:8px 0 0 5px;border-left:1px solid #59434a;height:100%}
+.trackrow{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:92px;border-bottom:1px solid #392a30}
+.trackhead{padding:8px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:6px;cursor:pointer}
+.trackhead.selected{box-shadow:inset 3px 0 var(--gold);background:#302229}
+.trackname{font-weight:800;color:var(--gold2);font-size:12px;display:flex;justify-content:space-between;gap:5px}
+.trackbuttons{display:flex;gap:4px;flex-wrap:wrap}.trackbuttons button{padding:4px 7px;font-size:11px}
+.tracksettings{display:grid;grid-template-columns:1fr 1fr;gap:5px}.tracksettings label{font-size:10px;color:var(--muted)}input[type=range]{width:100%;accent-color:var(--gold);height:17px}
+.lane{position:relative;min-height:92px;overflow:hidden;background-image:linear-gradient(to right,transparent 99px,#3b2b31 100px);background-size:100px 100%;touch-action:pan-x}
+.clip{position:absolute;top:15px;height:58px;background:linear-gradient(135deg,#58333d,#34232b);border:1px solid #b17b61;border-radius:5px;overflow:hidden;min-width:8px;cursor:grab}
+.clip.selected{outline:2px solid var(--gold)}.clipname{font-size:10px;padding:3px 5px;color:#f3dfb6;position:relative;z-index:2;white-space:nowrap;overflow:hidden}
+.wave{height:30px;display:flex;align-items:center;gap:2px;padding:0 5px;opacity:.9}.wave i{display:block;width:3px;background:#d6ae62;border-radius:3px}
+.playhead{position:absolute;top:0;bottom:0;width:2px;background:#f1d17b;z-index:3;pointer-events:none}
+.bottom{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px;background:#1c1519;border:1px solid var(--line);border-top:0}
+.panel{margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+.panel h3{margin:0 0 9px;color:var(--gold);font-size:14px}
+.panelgrid{display:grid;grid-template-columns:repeat(4,minmax(120px,1fr));gap:10px}.control{background:#251c20;border:1px solid #443039;border-radius:8px;padding:8px}.control label{display:block;color:var(--muted);font-size:11px}.control strong{font-size:12px}
+#lyrics{display:none;min-height:340px}.lyricsbar{display:flex;gap:8px;align-items:center;margin-bottom:9px}.lyricsbar input{flex:1;background:#100d0f;color:var(--text);border:1px solid var(--line);padding:8px;border-radius:7px}
+#lyricsText{width:100%;min-height:280px;resize:vertical;background:#100d0f;color:var(--gold2);border:1px solid var(--line);border-radius:8px;padding:16px;font-size:19px;line-height:1.8}
+#masterResult{color:var(--green);font-size:12px}.hint{color:var(--muted);font-size:11px}
+.modalback{display:none;position:fixed;inset:0;background:#000b;z-index:10;align-items:center;justify-content:center;padding:15px}.modal{max-width:600px;width:100%;background:var(--panel);border:1px solid var(--gold);border-radius:12px;padding:16px}
+@media(max-width:700px){.top{height:auto;align-items:flex-start}.brand{font-size:15px}.topright{flex-wrap:wrap;justify-content:flex-end}.app{padding:5px}.trackrow{grid-template-columns:145px minmax(0,1fr)}.ruler{margin-left:145px}.tracksettings{grid-template-columns:1fr}.trackhead{padding:6px}.panelgrid{grid-template-columns:repeat(2,minmax(100px,1fr))}.projectname{width:130px}.toolbar{gap:5px}.toolbar button{padding:7px}.transport button{min-width:46px}}
 </style>
 </head>
 <body>
-<header><div class="brand">KING LICH <small>STUDIO</small></div><input id="projectName" value="Новый проект" aria-label="Название проекта"><button id="save">Сохранить</button></header>
-<div class="toolbar">
- <button class="primary" id="record">● Запись</button><button id="import">＋ Импорт аудио</button><input id="file" type="file" accept="audio/*" multiple hidden>
- <div class="transport"><button id="play">▶</button><button id="stop">■</button><span id="time">00:00.0</span></div>
- <button id="addTrack">＋ Дорожка</button><button id="split">Разрезать</button><button id="delete">Удалить клип</button><button id="undo">↶ Отмена</button>
- <label style="display:flex;align-items:center;gap:5px;color:var(--muted)">Масштаб <input id="zoom" type="range" min="30" max="180" value="80"></label>
-</div>
-<main>
- <div class="rulerwrap"><div class="rulerlabel"></div><div id="ruler"><canvas id="rulerCanvas"></canvas></div></div>
- <div id="workspace"><div id="tracks"></div><div id="empty">Импортируй бит или нажми «Запись».<br>Клипы можно двигать, обрезать и разделять.<br>Жёлтые ручки по краям — Fade In / Fade Out.</div></div>
+<header class="top">
+ <div class="brand">♛ KING LICH STUDIO<small>ТВІЙ ЗВУК — ТВОЇ ПРАВИЛА</small></div>
+ <div class="topright"><span class="status" id="saveStatus">● Локально</span><input class="projectname" id="projectName" value="Мой первый проект" aria-label="Название проекта"><button id="saveBtn">Сохранить</button></div>
+</header>
+<main class="app">
+ <section class="toolbar">
+  <button class="gold" id="importBtn">＋ Импорт бита</button><input type="file" id="audioFile" accept="audio/*" hidden>
+  <button id="addTrack">＋ Дорожка</button><button id="lyricsToggle">Текст</button>
+  <button id="zoomOut">−</button><button id="zoomIn">＋</button><button id="fitBtn">Весь проект</button>
+  <span class="spacer"></span><label class="hint">BPM <input id="bpm" type="number" min="40" max="240" value="95" style="width:55px;background:#100d0f;color:#fff;border:1px solid #49343a;border-radius:5px;padding:5px"></label>
+  <div class="transport"><button id="stopBtn">■</button><button class="gold" id="playBtn">▶</button><button class="danger" id="recBtn">● REC</button></div>
+ </section>
+ <section class="workspace" id="gridPanel">
+  <div class="ruler" id="ruler"></div><div id="tracks"></div>
+ </section>
+ <section class="bottom">
+  <span class="hint" id="position">Позиция: 00:00.000</span><button id="setStart">Установить позицию здесь</button>
+  <label class="hint"><input type="checkbox" id="snap" checked> Привязка к сетке</label>
+  <label class="hint">Шаг <select id="snapStep" style="background:#100d0f;color:#fff;border:1px solid #49343a"><option value="1">1/1</option><option value=".5">1/2</option><option value=".25" selected>1/4</option><option value=".125">1/8</option><option value=".0625">1/16</option></select></label>
+ </section>
+ <section class="panel" id="trackPanel">
+  <h3 id="selectedTitle">Выбери дорожку одним нажатием</h3>
+  <div class="panelgrid">
+   <div class="control"><label>Громкость</label><strong id="volVal">0 dB</strong><input id="vol" type="range" min="-36" max="12" value="0"></div>
+   <div class="control"><label>Панорама</label><strong id="panVal">Центр</strong><input id="pan" type="range" min="-1" max="1" step=".01" value="0"></div>
+   <div class="control"><label>Эквалайзер — низкие</label><strong id="lowVal">0 dB</strong><input id="low" type="range" min="-18" max="18" value="0"></div>
+   <div class="control"><label>Эквалайзер — высокие</label><strong id="highVal">0 dB</strong><input id="high" type="range" min="-18" max="18" value="0"></div>
+   <div class="control"><label>Компрессия</label><strong id="compVal">Лёгкая</strong><input id="comp" type="range" min="0" max="30" value="6"></div>
+   <div class="control"><label>Реверберация</label><strong id="reverbVal">0%</strong><input id="reverb" type="range" min="0" max="100" value="0"></div>
+   <div class="control"><label>Задержка (Delay)</label><strong id="delayVal">0%</strong><input id="delay" type="range" min="0" max="100" value="0"></div>
+   <div class="control"><label>Auto-Tune</label><strong>Базовая коррекция — подготовка</strong><input type="checkbox" disabled title="Полноценный pitch correction ещё не реализован"></div>
+  </div>
+  <p class="hint">Обработка применяется к выбранной дорожке. Настройки EQ, компрессии, реверберации и задержки работают в реальном времени; Auto-Tune пока не реализован.</p>
+ </section>
+ <section class="panel" id="lyrics">
+  <h3>ТЕКСТ ДЛЯ ЗАПИСИ</h3>
+  <div class="lyricsbar"><input id="lyricsTitle" value="Текст песни" aria-label="Название текста"><button id="lyricsBack">← К сетке</button><button id="fontMinus">A−</button><button id="fontPlus">A＋</button></div>
+  <textarea id="lyricsText" placeholder="Вставь сюда текст куплета, припева или читки..."></textarea>
+  <p class="hint">Текст сохраняется в проекте. Можно читать с экрана и записывать на выбранную дорожку.</p>
+ </section>
+ <section class="panel">
+  <h3>МАСТЕРИНГ — ФИНАЛЬНЫЙ ЭТАП</h3>
+  <p class="hint">Создаёт отдельный обработанный экспорт, не заменяя исходное сведение. Это базовая защита пиков, а не полноценный студийный mastering suite.</p>
+  <button class="gold" id="masterBtn">Подготовить мастер WAV</button> <span id="masterResult"></span>
+ </section>
 </main>
-<footer><div class="hint">Выбери клип. Перетаскивай его для перемещения. Тяни за край — обрезка. Жёлтые ручки — затухание.</div><button id="fadeIn">Fade In 1с</button><button id="fadeOut">Fade Out 1с</button><button id="export">Экспорт WAV</button></footer>
-<div id="toast"></div>
-<script>
-const $=id=>document.getElementById(id);
-let audioCtx, tracks=[], selected=null, playhead=0, playing=false, startAt=0, raf=0, zoom=80, undoStack=[];
-const trackArea=$('tracks'), workspace=$('workspace'), ruler=$('ruler'), rulerCanvas=$('rulerCanvas');
-const PX=()=>zoom;
-function ctx(){if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();return audioCtx}
-function toast(s){let t=$('toast');t.textContent=s;t.style.display='block';setTimeout(()=>t.style.display='none',2200)}
-function snapshot(){undoStack.push(JSON.stringify({tracks:tracks.map(t=>({...t,clips:t.clips.map(c=>({...c,buffer:null}))})),playhead}));if(undoStack.length>25)undoStack.shift();$('undo').disabled=false}
-function fmt(s){let m=Math.floor(s/60),v=s%60;return String(m).padStart(2,'0')+':'+v.toFixed(1).padStart(4,'0')}
-function addTrack(name='Дорожка '+(tracks.length+1)){tracks.push({id:crypto.randomUUID(),name,clips:[],gain:1,pan:0});render()}
-function renderRuler(){let w=Math.max(ruler.clientWidth,2400),h=34;rulerCanvas.width=w*devicePixelRatio;rulerCanvas.height=h*devicePixelRatio;rulerCanvas.style.width=w+'px';rulerCanvas.style.height=h+'px';let c=rulerCanvas.getContext('2d');c.scale(devicePixelRatio,devicePixelRatio);c.fillStyle='#101017';c.fillRect(0,0,w,h);c.font='10px system-ui';for(let x=0;x<w;x+=PX()){c.strokeStyle='#454552';c.beginPath();c.moveTo(x,20);c.lineTo(x,34);c.stroke();if(Math.round(x/PX())%5===0){c.fillStyle='#aaa';c.fillText(fmt(x/PX()),x+3,12)}}}
-function render(){trackArea.innerHTML='';$('empty').style.display=tracks.some(t=>t.clips.length)?'none':'block';tracks.forEach(t=>{let row=document.createElement('div');row.className='track';let head=document.createElement('div');head.className='trackhead';head.innerHTML=`<div class="tracktitle"></div><div class="trackcontrols"><button class="mute">M</button><button class="solo">S</button></div><input class="gain" type="range" min="0" max="1.5" step=".01" value="${t.gain}" title="Громкость">`;head.querySelector('.tracktitle').textContent=t.name;head.querySelector('.gain').oninput=e=>t.gain=+e.target.value;row.append(head);let lane=document.createElement('div');lane.className='lane';lane.style.width=Math.max(2400,workspace.clientWidth-112)+'px';lane.onclick=e=>{if(e.target===lane){playhead=(e.clientX-lane.getBoundingClientRect().left+workspace.scrollLeft)/PX();updatePlayhead()}};t.clips.forEach(cl=>lane.append(makeClip(cl)));row.append(lane);trackArea.append(row)});renderRuler();updatePlayhead()}
-function makeClip(cl){let el=document.createElement('div');el.className='clip'+(selected===cl.id?' selected':'');el.style.left=(cl.start*PX())+'px';el.style.width=(cl.duration*PX())+'px';el.dataset.id=cl.id;let cv=document.createElement('canvas');cv.width=Math.max(24,Math.ceil(cl.duration*PX()));cv.height=164;drawWave(cv,cl);el.append(cv);let name=document.createElement('div');name.className='clipname';name.textContent=cl.name;el.append(name);let fi=document.createElement('div');fi.className='fade in';fi.title='Fade In';let fo=document.createElement('div');fo.className='fade out';fo.title='Fade Out';el.append(fi,fo);
-el.addEventListener('pointerdown',e=>{if(e.target.classList.contains('fade'))return;e.stopPropagation();selected=cl.id;let x=e.clientX,old=cl.start;let mode=e.offsetX<9?'left':(e.offsetX>el.clientWidth-9?'right':'move');let start=cl.start,dur=cl.duration;el.setPointerCapture(e.pointerId);const move=ev=>{let d=(ev.clientX-x)/PX();if(mode==='move')cl.start=Math.max(0,start+d);else if(mode==='left'){let end=start+dur;cl.start=Math.max(0,Math.min(end-0.1,start+d));cl.offset+=(cl.start-old);cl.duration=end-cl.start}else{cl.duration=Math.max(.1,dur+d)}el.style.left=cl.start*PX()+'px';el.style.width=cl.duration*PX()+'px'};const up=()=>{el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',up);snapshot();render()};el.addEventListener('pointermove',move);el.addEventListener('pointerup',up);});
-function fadeDrag(node,key){node.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();selected=cl.id;let x=e.clientX,orig=cl[key]||0;node.setPointerCapture(e.pointerId);const mv=ev=>{cl[key]=Math.max(0,Math.min(cl.duration,(orig+(key==='fadeIn'?1:-1)*(ev.clientX-x)/PX())));render()};const up=()=>{node.removeEventListener('pointermove',mv);node.removeEventListener('pointerup',up);snapshot();render()};node.addEventListener('pointermove',mv);node.addEventListener('pointerup',up)})}
-fadeDrag(fi,'fadeIn');fadeDrag(fo,'fadeOut');return el}
-function drawWave(cv,cl){let c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.height);let data=cl.buffer.getChannelData(0),step=Math.max(1,Math.floor(data.length/cv.width));c.strokeStyle='#6bd2dc';c.lineWidth=1;for(let x=0;x<cv.width;x++){let min=1,max=-1;for(let j=0;j<step;j++){let v=data[x*step+j]||0;min=Math.min(min,v);max=Math.max(max,v)}let y1=(1-max)*cv.height/2,y2=(1-min)*cv.height/2;c.beginPath();c.moveTo(x,y1);c.lineTo(x,y2);c.stroke()}c.fillStyle='#d7ad55';let fi=cl.fadeIn||0,fo=cl.fadeOut||0;c.globalAlpha=.28;c.fillRect(0,0,fi*PX(),cv.height);c.fillRect(cv.width-fo*PX(),0,fo*PX(),cv.height);c.globalAlpha=1}
-function updatePlayhead(){let x=playhead*PX();document.querySelectorAll('.lane').forEach(l=>{let old=l.querySelector('.playhead');if(old)old.remove();let p=document.createElement('div');p.className='playhead';p.style.left=x+'px';l.append(p)});$('time').textContent=fmt(playhead)}
-function selectedClip(){for(let t of tracks){let c=t.clips.find(c=>c.id===selected);if(c)return {t,c}}return null}
-async function addAudio(file,trackIndex=0){let b=await ctx().decodeAudioData(await file.arrayBuffer());if(!tracks.length)addTrack();let t=tracks[trackIndex]||tracks[0];let cl={id:crypto.randomUUID(),name:file.name,buffer:b,start:playhead,offset:0,duration:b.duration,fadeIn:0,fadeOut:0};t.clips.push(cl);snapshot();selected=cl.id;render()}
-$('import').onclick=()=>$('file').click();$('file').onchange=async e=>{for(let f of e.target.files)await addAudio(f);e.target.value=''};
-$('addTrack').onclick=()=>{snapshot();addTrack()};
-$('split').onclick=()=>{let s=selectedClip();if(!s)return toast('Сначала выбери клип');let {t,c}=s,at=playhead-c.start;if(at<=.05||at>=c.duration-.05)return toast('Поставь курсор внутри клипа');snapshot();let right={...c,id:crypto.randomUUID(),start:playhead,offset:c.offset+at,duration:c.duration-at,fadeIn:0};c.duration=at;c.fadeOut=0;t.clips.push(right);render()};
-$('delete').onclick=()=>{let s=selectedClip();if(!s)return; snapshot();s.t.clips=s.t.clips.filter(c=>c.id!==selected);selected=null;render()};
-$('undo').onclick=()=>{let v=undoStack.pop();if(!v)return;let d=JSON.parse(v);tracks.forEach((t,i)=>{if(d.tracks[i])t.clips=d.tracks[i].clips});toast('Последнее действие отменено');render()};
-$('fadeIn').onclick=()=>{let s=selectedClip();if(!s)return toast('Выбери клип');snapshot();s.c.fadeIn=Math.min(1,s.c.duration);render()};
-$('fadeOut').onclick=()=>{let s=selectedClip();if(!s)return toast('Выбери клип');snapshot();s.c.fadeOut=Math.min(1,s.c.duration);render()};
-$('zoom').oninput=e=>{zoom=+e.target.value;render()};
-$('play').onclick=()=>playing?pause():play();
-function pause(){playing=false;cancelAnimationFrame(raf);if(audioCtx)audioCtx.suspend();$('play').textContent='▶'}
-function play(){let ac=ctx();ac.resume();playing=true;startAt=ac.currentTime-playhead;for(let t of tracks)for(let cl of t.clips){let src=ac.createBufferSource(),gain=ac.createGain();src.buffer=cl.buffer;let g=t.gain;gain.gain.setValueAtTime(0,ac.currentTime);let st=Math.max(0,cl.start-playhead),offset=cl.offset+Math.max(0,playhead-cl.start),dur=cl.duration-Math.max(0,playhead-cl.start);if(dur<=0)continue;let fadeIn=Math.max(0,cl.fadeIn-Math.max(0,playhead-cl.start)),fadeOut=cl.fadeOut;gain.gain.setValueAtTime(g,ac.currentTime+st);if(fadeIn>0){gain.gain.setValueAtTime(0,ac.currentTime+st);gain.gain.linearRampToValueAtTime(g,ac.currentTime+st+Math.min(fadeIn,dur))}if(fadeOut>0&&fadeOut<dur){gain.gain.setValueAtTime(g,ac.currentTime+st+dur-fadeOut);gain.gain.linearRampToValueAtTime(0,ac.currentTime+st+dur)}src.connect(gain).connect(ac.destination);src.start(ac.currentTime+st,offset,dur)}tick()}
-function tick(){if(!playing)return;playhead=audioCtx.currentTime-startAt;updatePlayhead();raf=requestAnimationFrame(tick)}
-$('stop').onclick=()=>{pause();playhead=0;updatePlayhead()};
-$('record').onclick=async()=>{try{let stream=await navigator.mediaDevices.getUserMedia({audio:true});let rec=new MediaRecorder(stream),chunks=[];rec.ondataavailable=e=>chunks.push(e.data);rec.onstop=async()=>{let blob=new Blob(chunks,{type:rec.mimeType||'audio/webm'});let f=new File([blob],'Запись.webm',{type:blob.type});await addAudio(f);stream.getTracks().forEach(x=>x.stop());$('record').textContent='● Запись'};rec.start();$('record').textContent='■ Стоп записи';$('record').onclick=()=>rec.stop()}catch(e){toast('Не удалось открыть микрофон: '+e.message)}};
-$('save').onclick=async()=>{let data={name:$('projectName').value,tracks:[]};for(let t of tracks){let tt={name:t.name,gain:t.gain,clips:[]};for(let c of t.clips){tt.clips.push({name:c.name,start:c.start,offset:c.offset,duration:c.duration,fadeIn:c.fadeIn,fadeOut:c.fadeOut,audio:Array.from(new Uint8Array(await c.bufferToBlob?.()||[]))})}data.tracks.push(tt)}try{localStorage.setItem('kls-project-meta',JSON.stringify({name:data.name,trackCount:tracks.length,clipCount:tracks.reduce((n,t)=>n+t.clips.length,0)}));toast('Сохранены параметры проекта. Для полного бэкапа добавим отдельный экспорт.')}catch(e){toast('Не хватило места для сохранения') }};
-$('export').onclick=async()=>{if(!tracks.some(t=>t.clips.length))return toast('Нет аудио для экспорта');toast('Экспорт WAV будет добавлен следующим этапом ядра.')};
-if(!tracks.length)addTrack('Бит');addTrack('Основной голос');addTrack('Дубли L/R');render();
-</script>
+<div class="modalback" id="modal"><div class="modal"><h3>Удалить дорожку?</h3><p>Все клипы этой дорожки будут удалены из проекта.</p><button class="danger" id="confirmDelete">Удалить</button> <button id="cancelDelete">Отмена</button></div></div>
+<script src="app.js"></script>
 </body></html>
