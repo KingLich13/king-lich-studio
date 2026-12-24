@@ -40,6 +40,22 @@ button,input,textarea,select{font:inherit}button{background:#302329;color:var(--
 #masterResult{color:var(--green);font-size:12px}.hint{color:var(--muted);font-size:11px}
 .modalback{display:none;position:fixed;inset:0;background:#000b;z-index:10;align-items:center;justify-content:center;padding:15px}.modal{max-width:600px;width:100%;background:var(--panel);border:1px solid var(--gold);border-radius:12px;padding:16px}
 @media(max-width:700px){.top{height:auto;align-items:flex-start}.brand{font-size:15px}.topright{flex-wrap:wrap;justify-content:flex-end}.app{padding:5px}.trackrow{grid-template-columns:154px minmax(0,1fr);min-height:68px}.ruler{margin-left:154px}.tracksettings{grid-template-columns:1fr}.trackhead{padding:4px 5px}.lane{min-height:68px}.clip{top:9px;height:48px}.mini-pan{max-width:68px}.panelgrid{grid-template-columns:repeat(2,minmax(100px,1fr))}.projectname{width:130px}.toolbar{gap:5px}.toolbar button{padding:7px}.transport button{min-width:46px}}
+
+/* KLS v4 workspace controls */
+#gridPanel{display:block;overflow:auto;max-height:64vh;overscroll-behavior:contain;touch-action:none;position:relative}
+#ruler{position:sticky;top:0;z-index:4;background:#20181c}
+#tracks{width:max-content;min-width:100%}
+.trackrow{grid-template-columns:184px var(--timeline-width,1200px)}
+.lane{touch-action:none}
+.trackbuttons .gear-btn{border-color:#9a7840;color:#f0d58e;font-size:14px;padding:1px 6px}
+.settings-grid{display:grid;grid-template-columns:repeat(2,minmax(120px,1fr));gap:9px;margin:12px 0}
+.settings-grid label{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:12px}
+.settings-grid input,.settings-grid select{width:100%;min-width:0;background:#100d0f;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:7px}
+.settings-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.input-meter{height:10px;background:#090708;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:8px 0}
+.input-meter>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4caf78,#d5ad55,#b94747);transition:width .06s}
+.pan-hint{font-size:10px;color:var(--muted);padding:4px 8px}
+@media(max-width:700px){#gridPanel{max-height:60vh}.trackrow{grid-template-columns:154px var(--timeline-width,1200px)}.settings-grid{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -50,12 +66,12 @@ button,input,textarea,select{font:inherit}button{background:#302329;color:var(--
 <main class="app">
  <section class="toolbar">
   <button class="gold" id="importBtn">＋ Импорт бита</button><input type="file" id="audioFile" accept="audio/*" hidden>
-  <button id="addTrack">＋ Дорожка</button><button id="lyricsToggle">Текст</button>
+  <button id="addTrack">＋ Дорожка</button><button id="deviceSettingsBtn">⚙ Звук</button><button id="lyricsToggle">Текст</button>
   <button id="zoomOut">−</button><button id="zoomIn">＋</button><button id="fitBtn">Весь проект</button>
   <span class="spacer"></span><label class="hint">BPM <input id="bpm" type="number" min="40" max="240" value="95" style="width:55px;background:#100d0f;color:#fff;border:1px solid #49343a;border-radius:5px;padding:5px"></label>
   <div class="transport"><button id="stopBtn">■</button><button class="gold" id="playBtn">▶</button><button class="danger" id="recBtn">● REC</button></div>
  </section>
- <section class="workspace" id="gridPanel">
+ <section class="workspace" id="gridPanel" aria-label="Таймлайн"><div class="pan-hint">Проводи по пустой сетке одним пальцем — прокрутка. Для перемещения клипа удерживай его.</div>
   <div class="ruler" id="ruler"></div><div id="tracks"></div>
  </section>
  <section class="bottom">
@@ -89,6 +105,9 @@ button,input,textarea,select{font:inherit}button{background:#302329;color:var(--
   <button class="gold" id="masterBtn">Подготовить мастер WAV</button> <span id="masterResult"></span>
  </section>
 </main>
+
+<div class="modalback" id="trackSettingsModal"><div class="modal"><h3 id="trackSettingsTitle">⚙ Настройки дорожки</h3><div id="trackSettingsBody"></div><div class="settings-actions"><button id="trackSettingsClose">Закрыть</button></div></div></div>
+<div class="modalback" id="deviceModal"><div class="modal"><h3>⚙ Настройки звука</h3><div class="settings-grid"><label>Микрофон / вход<select id="audioInput"><option value="">Системный по умолчанию</option></select></label><label>Шумоподавление<select id="noiseMode"><option value="off">Выключено</option><option value="on">Включено</option></select></label></div><div class="hint">Уровень входящего сигнала</div><div class="input-meter"><i id="inputMeterFill"></i></div><p class="hint" id="deviceStatus">Выбранный микрофон будет использоваться при следующей записи.</p><div class="settings-actions"><button id="refreshDevices">Обновить / запросить доступ</button><button id="deviceSettingsClose">Закрыть</button></div></div></div>
 <div class="modalback" id="modal"><div class="modal"><h3>Удалить дорожку?</h3><p>Все клипы этой дорожки будут удалены из проекта.</p><button class="danger" id="confirmDelete">Удалить</button> <button id="cancelDelete">Отмена</button></div></div>
 <script src="app.js"></script>
 </body></html>
