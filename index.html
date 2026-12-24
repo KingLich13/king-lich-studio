@@ -720,7 +720,8 @@ async function startRecording(){if($('countIn').checked&&!countInRunning&&!count
 function scheduleClipFade(param,item,duration,skip,when){
  const fi=Math.max(0,Math.min(duration,Number(item.fadeIn)||0));
  const fo=Math.max(0,Math.min(duration,Number(item.fadeOut)||0));
- const base=Math.pow(10,(Math.max(-24,Math.min(12,Number(item.gainDb)||0)))/20);\n const valueAt=t=>base*Math.max(0,Math.min(1,Math.min(fi>0?t/fi:1,fo>0?(duration-t)/fo:1)));
+ const base=Math.pow(10,(Math.max(-24,Math.min(12,Number(item.gainDb)||0)))/20);
+ const valueAt=t=>base*Math.max(0,Math.min(1,Math.min(fi>0?t/fi:1,fo>0?(duration-t)/fo:1)));
  const points=[skip,duration];
  if(fi>skip&&fi<duration)points.push(fi);
  const outStart=duration-fo;if(fo>0&&outStart>skip&&outStart<duration)points.push(outStart);
