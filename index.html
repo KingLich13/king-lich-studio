@@ -406,7 +406,7 @@ header .sub{font-size:7px}
 </section>
 <div id="status" class="status" role="status">Готово. Подключи микрофон и проверь уровень входа.</div>
 <div class="workspace-label"><strong>ARRANGEMENT / МУЛЬТИТРЕК</strong><span>Дорожки · клипы · автоматизация</span><div class="zoom-controls"><button id="zoomOut" aria-label="Уменьшить">−</button><span id="zoomValue">100%</span><button id="zoomIn" aria-label="Увеличить">＋</button><button id="zoomReset" aria-label="Сбросить масштаб">↺</button></div></div><section class="timeline" id="timeline"><div class="ruler"><span>00:00</span><span>00:10</span><span>00:20</span><span>00:30</span><span>00:40</span><span>00:50</span><span>01:00</span></div><div id="tracks"><div class="playhead" id="playhead"></div></div></section>
-<div class="bottom-tools"><button id="splitClipBtn">Разрезать</button><button id="duplicateClipBtn">Дубль</button><button id="deleteClipBtn">Удалить клип</button><button id="openFx">Effects</button><button id="openPitch">AutoPitch</button><button id="openCleaner">Voice Cleaner</button><button id="openMix">Mix View</button></div><p class="small">Реальная запись с микрофона · локальное сохранение · без облачной регистрации.</p>
+<div class="bottom-tools"><button id="splitClipBtn">Разрезать</button><button id="duplicateClipBtn">Дубль</button><button id="deleteClipBtn">Удалить клип</button><button id="fadeClipBtn">FADE</button><button id="openFx">Effects</button><button id="openPitch">AutoPitch</button><button id="openCleaner">Voice Cleaner</button><button id="openMix">Mix View</button></div><p class="small">Реальная запись с микрофона · локальное сохранение · без облачной регистрации.</p>
 </main>
 <div class="bottom-drawer" id="fxDrawer"><div class="drawer-head"><strong id="drawerTitle">TRACK PROCESSING</strong><button id="closeDrawer">Закрыть</button></div><div class="drawer-grid" id="drawerContent"></div><div class="drawer-actions" id="drawerActions"></div></div>
 <div class="modal" id="trackModal"><div class="sheet track-settings-sheet"><h3>⚙ Настройки дорожки</h3><label>Название дорожки<input id="trackNameInput" maxlength="48"></label><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="saveTrackSettings">Сохранить</button><button id="deleteTrackSettings" class="danger">Удалить дорожку</button><button id="closeTrackSettings" class="danger">Закрыть</button></div></div></div>
@@ -423,9 +423,16 @@ function pushHistory(){try{undoStack.push(JSON.stringify(project));if(undoStack.
 function historyMove(from,to){if(!from.length)return;to.push(JSON.stringify(project));project=JSON.parse(from.pop());render();persist();say('История проекта обновлена.')}
 function openDrawer(mode,trackIndex=activeTrack){
  activeTrack=trackIndex;const t=project.tracks[trackIndex];$('fxDrawer').classList.add('open');
- $('drawerTitle').textContent=mode==='automation'?'TRACK AUTOMATION':mode==='master'?'MASTERING':mode==='mix'?'MIX VIEW':mode==='pitch'?'AUTOPITCH':mode==='cleaner'?'VOICE CLEANER':'EFFECTS · '+(t?.name||'TRACK');
+ $('drawerTitle').textContent=mode==='automation'?'TRACK AUTOMATION':mode==='fade'?'CLIP FADES':mode==='master'?'MASTERING':mode==='mix'?'MIX VIEW':mode==='pitch'?'AUTOPITCH':mode==='cleaner'?'VOICE CLEANER':'EFFECTS · '+(t?.name||'TRACK');
  const c=$('drawerContent');c.innerHTML='';
- if(mode==='automation'&&t){
+ if(mode==='fade'&&selectedClip){
+  const cl=project.tracks[selectedClip.track]?.clips[selectedClip.clip];
+  if(!cl){say('Выбранный клип больше не существует.');$('fxDrawer').classList.remove('open');return}
+  cl.fadeIn=Number(cl.fadeIn)||0;cl.fadeOut=Number(cl.fadeOut)||0;
+  const hint=document.createElement('p');hint.className='small';hint.textContent='Плавное появление и затухание применяются к выбранному клипу при воспроизведении и WAV-экспорте.';c.append(hint);
+  [['FADE IN · появление','fadeIn'],['FADE OUT · затухание','fadeOut']].forEach(([label,key])=>{const l=document.createElement('label');l.textContent=label;const input=document.createElement('input');input.type='number';input.min='0';input.max=String(Math.max(.01,cl.duration||.01));input.step='.05';input.value=String(cl[key]);input.placeholder='Секунды';input.onchange=()=>{const v=Math.max(0,Math.min(Number(cl.duration)||0,Number(input.value)||0));pushHistory();cl[key]=v;input.value=String(v);persist();render();say((key==='fadeIn'?'Fade-in':'Fade-out')+' клипа: '+v.toFixed(2)+' сек.')};l.append(input);c.append(l)});
+  const reset=document.createElement('button');reset.textContent='Сбросить оба фейда';reset.onclick=()=>{pushHistory();cl.fadeIn=0;cl.fadeOut=0;persist();render();openDrawer('fade',selectedClip.track);say('Фейды сброшены.')};c.append(reset);
+ }else if(mode==='automation'&&t){
   t.automation=t.automation||{volume:[],pan:[]};
   const param=document.createElement('select');param.innerHTML='<option value="volume">Громкость (Volume)</option><option value="pan">Панорама (Pan)</option>';c.append(param);
   const hint=document.createElement('p');hint.className='small';hint.textContent='Точки задаются в секундах от начала проекта. Между точками значение меняется плавно.';c.append(hint);
@@ -594,6 +601,18 @@ async function refreshMic(){try{await navigator.mediaDevices.getUserMedia({audio
 async function startMeter(){await audioContext();try{stream=await navigator.mediaDevices.getUserMedia({audio:{deviceId:$('micSelect').value?{exact:$('micSelect').value}:undefined,echoCancellation:false,noiseSuppression:false,autoGainControl:false}});source=ctx.createMediaStreamSource(stream);analyser=ctx.createAnalyser();analyser.fftSize=1024;source.connect(analyser);if($('monitor').checked)source.connect(ctx.destination);const data=new Float32Array(analyser.fftSize);const tick=()=>{if(!analyser)return;analyser.getFloatTimeDomainData(data);let sum=0;for(const v of data)sum+=v*v;const rms=Math.sqrt(sum/data.length);const db=rms>0?20*Math.log10(rms):-90;$('meterBar').style.width=Math.max(0,Math.min(100,(db+60)*1.65))+'%';$('meterDb').textContent=db.toFixed(0)+' dB';raf=requestAnimationFrame(tick)};tick();return stream}catch(e){say('Не удалось открыть микрофон: '+e.message);throw e}}
 async function startRecording(){if($('countIn').checked&&!countInRunning&&!countInReady){await doCountIn();countInReady=true;return startRecording()}countInReady=false;if(recorder&&recorder.state==='recording')return;if(!project.tracks.length){say('Сначала добавь вокальную дорожку.');return}say('Запрашиваю микрофон…');try{const s=await startMeter();const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(x=>MediaRecorder.isTypeSupported(x));recorder=new MediaRecorder(s,mime?{mimeType:mime}:undefined);chunks=[];recordStart=ctx.currentTime;const clipStart=playing?(playOffset+ctx.currentTime-playStarted):playOffset;recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onerror=e=>say('Ошибка записи: '+(e.error?.message||'неизвестная ошибка'));recorder.onstop=async()=>{try{const blob=new Blob(chunks,{type:recorder.mimeType||'audio/webm'});if(blob.size<1500){say('Запись пустая. Клип не создан. Проверь микрофон и разрешение.');return}const ab=await blob.arrayBuffer();const decoded=await ctx.decodeAudioData(ab.slice(0));const ch=decoded.getChannelData(0);let sum=0;for(let i=0;i<ch.length;i+=Math.max(1,Math.floor(ch.length/2000)))sum+=ch[i]*ch[i];const rms=Math.sqrt(sum/Math.ceil(ch.length/Math.max(1,Math.floor(ch.length/2000))));if(rms<0.001){say('Сигнал слишком тихий. Пустой клип не добавлен.');return}const peaks=[];for(let i=0;i<ch.length;i+=Math.ceil(ch.length/50)){let peak=0;for(let j=i;j<Math.min(i+Math.ceil(ch.length/50),ch.length);j++)peak=Math.max(peak,Math.abs(ch[j]));peaks.push(peak)}const data=await blobToBase64(blob);project.tracks[activeTrack].clips.push({name:'Дубль '+(project.tracks[activeTrack].clips.length+1),data,type:blob.type,duration:decoded.duration,offset:clipStart,trimStart:0,peaks});render();await persist();say('Записан реальный аудиоклип · '+fmt(decoded.duration));}catch(e){say('Не удалось обработать аудиозапись: '+e.message)}finally{cleanupMic()}};recorder.start(250);$('record').textContent='■ Завершить';say('ИДЁТ ЗАПИСЬ. Говори в микрофон.');}catch(e){cleanupMic()}}
 
+function scheduleClipFade(param,item,duration,skip,when){
+ const fi=Math.max(0,Math.min(duration,Number(item.fadeIn)||0));
+ const fo=Math.max(0,Math.min(duration,Number(item.fadeOut)||0));
+ const valueAt=t=>Math.max(0,Math.min(1,Math.min(fi>0?t/fi:1,fo>0?(duration-t)/fo:1)));
+ const points=[skip,duration];
+ if(fi>skip&&fi<duration)points.push(fi);
+ const outStart=duration-fo;if(fo>0&&outStart>skip&&outStart<duration)points.push(outStart);
+ if(fi>0&&fo>0&&fi+fo>duration){const cross=duration*fi/(fi+fo);if(cross>skip&&cross<duration)points.push(cross)}
+ points.sort((a,b)=>a-b);
+ param.cancelScheduledValues(when);param.setValueAtTime(valueAt(skip),when);
+ for(const t of points.slice(1)){param.linearRampToValueAtTime(valueAt(t),when+(t-skip))}
+}
 function automationValueAt(points,base,time){
  const pts=Array.isArray(points)?[...points].filter(p=>Number.isFinite(Number(p.time))&&Number.isFinite(Number(p.value))).sort((a,b)=>a.time-b.time):[];
  if(!pts.length)return base;
@@ -648,11 +667,12 @@ async function play(){
   const remaining=Math.max(0,sourceDuration-skip),when=anchor+Math.max(0,startAt-playOffset);
   if(remaining<=.01)continue;
   const src=ctx.createBufferSource();src.buffer=buf;
+  const clipGain=ctx.createGain();scheduleClipFade(clipGain.gain,item,sourceDuration,skip,when);
   const gain=ctx.createGain();
   scheduleAutomation(gain.gain,item.automation?.volume,item.volume??1,startAt,sourceDuration,playOffset,anchor);
   const pan=ctx.createStereoPanner?ctx.createStereoPanner():null;
   if(pan)scheduleAutomation(pan.pan,item.automation?.pan,item.pan??0,startAt,sourceDuration,playOffset,anchor);
-  src.connect(gain);
+  src.connect(clipGain);clipGain.connect(gain);
   const out=pan||masterGain;connectTrackFx(gain,item.fx||{},out);
   if(pan)pan.connect(masterGain);
   src.start(when,trim+skip,remaining);playSources.push(src);
@@ -694,11 +714,12 @@ async function exportMixdown(){
   const bpm=Math.max(40,Number($('bpm').value)||95);
   decoded.forEach(({it,buf,trim,duration})=>{
    const src=off.createBufferSource();src.buffer=buf;
+   const clipGain=off.createGain();scheduleClipFade(clipGain.gain,it,duration,0,Math.max(0,it.offset||0));
    const gain=off.createGain();
    scheduleAutomation(gain.gain,it.automation?.volume,it.volume??1,Math.max(0,it.offset||0),duration,0,0);
    const pan=off.createStereoPanner?off.createStereoPanner():null;
    if(pan)scheduleAutomation(pan.pan,it.automation?.pan,it.pan??0,Math.max(0,it.offset||0),duration,0,0);
-   src.connect(gain);
+   src.connect(clipGain);clipGain.connect(gain);
    if(pan){pan.pan.value=it.pan??0;connectOfflineFx(off,gain,it.fx||{},pan,bpm);pan.connect(master)}
    else connectOfflineFx(off,gain,it.fx||{},master,bpm);
    src.start(Math.max(0,it.offset||0),trim,duration);
@@ -730,7 +751,7 @@ $('zoomIn').onclick=()=>{zoom*=1.2;applyZoom()};$('zoomOut').onclick=()=>{zoom/=
 const timeline=$('timeline');let panPointer=null,panX=0,panY=0,panMoved=false,suppressTimelineClick=false;timeline.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&panPointer!==null)return;if(e.target.closest('.clip,.trackInfo,.zoom-controls,.playhead-handle,.playhead,button,input,select,audio,.bottom-drawer'))return;if(!(e.target.closest('.ruler')||e.target.closest('.lane')||e.target===timeline||e.target.closest('#tracks')))return;panPointer=e.pointerId;panX=e.clientX;panY=e.clientY;panMoved=false;timeline.classList.add('is-panning');timeline.setPointerCapture(e.pointerId);e.preventDefault()});timeline.addEventListener('pointermove',e=>{if(panPointer!==e.pointerId)return;const dx=e.clientX-panX,dy=e.clientY-panY;if(Math.abs(dx)+Math.abs(dy)>2)panMoved=true;timeline.scrollLeft-=dx;timeline.scrollTop-=dy;panX=e.clientX;panY=e.clientY;e.preventDefault()});const finishPan=e=>{if(panPointer!==e.pointerId)return;timeline.releasePointerCapture?.(e.pointerId);panPointer=null;timeline.classList.remove('is-panning');if(panMoved){suppressTimelineClick=true;setTimeout(()=>suppressTimelineClick=false,80)} };timeline.addEventListener('pointerup',finishPan);timeline.addEventListener('pointercancel',finishPan);timeline.addEventListener('click',e=>{if(suppressTimelineClick){e.preventDefault();e.stopPropagation();return}if(e.target.closest('.clip,.trackInfo,.zoom-controls'))return;if(e.target.closest('.ruler')||e.target.closest('.lane'))seekTimeline(e.clientX)});timeline.addEventListener('touchstart',e=>{if(e.touches.length===2){panPointer=null;timeline.classList.remove('is-panning');pinchDistance=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);pinchZoom=zoom}},{passive:true});timeline.addEventListener('touchmove',e=>{if(e.touches.length===2&&pinchDistance>0){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);zoom=pinchZoom*d/pinchDistance;applyZoom();e.preventDefault()}},{passive:false});timeline.addEventListener('touchend',e=>{if(e.touches.length<2)pinchDistance=0},{passive:true});
 
 $('undoBtn').onclick=()=>historyMove(undoStack,redoStack);$('redoBtn').onclick=()=>historyMove(redoStack,undoStack);
-$('splitClipBtn').onclick=()=>editSelectedClip('split');$('duplicateClipBtn').onclick=()=>editSelectedClip('duplicate');$('deleteClipBtn').onclick=()=>editSelectedClip('delete');$('masteringBtn').onclick=()=>openDrawer('master');$('exportMix').onclick=exportMixdown;$('openFx').onclick=()=>openDrawer('effects');$('openPitch').onclick=()=>openDrawer('pitch');$('openCleaner').onclick=()=>openDrawer('cleaner');$('openMix').onclick=()=>openDrawer('mix');$('closeDrawer').onclick=()=>$('fxDrawer').classList.remove('open');
+$('splitClipBtn').onclick=()=>editSelectedClip('split');$('duplicateClipBtn').onclick=()=>editSelectedClip('duplicate');$('deleteClipBtn').onclick=()=>editSelectedClip('delete');$('fadeClipBtn').onclick=()=>{if(!selectedClip){say('Сначала выбери клип на таймлайне.');return}openDrawer('fade',selectedClip.track)};$('masteringBtn').onclick=()=>openDrawer('master');$('exportMix').onclick=exportMixdown;$('openFx').onclick=()=>openDrawer('effects');$('openPitch').onclick=()=>openDrawer('pitch');$('openCleaner').onclick=()=>openDrawer('cleaner');$('openMix').onclick=()=>openDrawer('mix');$('closeDrawer').onclick=()=>$('fxDrawer').classList.remove('open');
 $('bpm').onchange=()=>{$('transportBpm').textContent=$('bpm').value+' BPM';project.bpm=Number($('bpm').value);persist()};
 $('projectKey').onchange=()=>{project.key=$('projectKey').value;persist()};
 $('masterVolume').oninput=()=>{if(ctx&&masterGain)masterGain.gain.value=Number($('masterVolume').value)};
