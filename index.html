@@ -299,7 +299,7 @@ header .sub{font-size:8px;letter-spacing:.7px}
 </section>
 <div id="status" class="status" role="status">Готово. Подключи микрофон и проверь уровень входа.</div>
 <div class="workspace-label"><strong>ARRANGEMENT / МУЛЬТИТРЕК</strong><span>Дорожки · клипы · автоматизация</span><div class="zoom-controls"><button id="zoomOut" aria-label="Уменьшить">−</button><span id="zoomValue">100%</span><button id="zoomIn" aria-label="Увеличить">＋</button><button id="zoomReset" aria-label="Сбросить масштаб">↺</button></div></div><section class="timeline" id="timeline"><div class="ruler"><span>00:00</span><span>00:10</span><span>00:20</span><span>00:30</span><span>00:40</span><span>00:50</span><span>01:00</span></div><div id="tracks"><div class="playhead" id="playhead"></div></div></section>
-<div class="bottom-tools"><button id="openFx">Effects</button><button id="openPitch">AutoPitch</button><button id="openCleaner">Voice Cleaner</button><button id="openMix">Mix View</button></div><p class="small">Реальная запись с микрофона · локальное сохранение · без облачной регистрации.</p>
+<div class="bottom-tools"><button id="splitClipBtn">Разрезать</button><button id="duplicateClipBtn">Дубль</button><button id="deleteClipBtn">Удалить клип</button><button id="openFx">Effects</button><button id="openPitch">AutoPitch</button><button id="openCleaner">Voice Cleaner</button><button id="openMix">Mix View</button></div><p class="small">Реальная запись с микрофона · локальное сохранение · без облачной регистрации.</p>
 </main>
 <div class="bottom-drawer" id="fxDrawer"><div class="drawer-head"><strong id="drawerTitle">TRACK PROCESSING</strong><button id="closeDrawer">Закрыть</button></div><div class="drawer-grid" id="drawerContent"></div><div class="drawer-actions" id="drawerActions"></div></div>
 <div class="modal" id="trackModal"><div class="sheet track-settings-sheet"><h3>⚙ Настройки дорожки</h3><label>Название дорожки<input id="trackNameInput" maxlength="48"></label><div style="display:flex;gap:8px"><button id="saveTrackSettings">Сохранить</button><button id="closeTrackSettings" class="danger">Закрыть</button></div></div></div>
@@ -308,7 +308,7 @@ header .sub{font-size:8px;letter-spacing:.7px}
 (()=>{
 'use strict';
 const $=id=>document.getElementById(id);
-let zoom=1,pinchDistance=0,pinchZoom=1,settingsTrack=-1;let project={name:'Новый проект',tracks:[],beat:null,created:Date.now()},ctx=null,masterGain=null,stream=null,source=null,analyser=null,raf=0,recorder=null,chunks=[],recordStart=0,playSources=[],playing=false,playStarted=0,playOffset=0,activeTrack=0,beatUrl=null,metroTimer=0,countInRunning=false,countInReady=false;
+let zoom=1,pinchDistance=0,pinchZoom=1,settingsTrack=-1,selectedClip=null;let project={name:'Новый проект',tracks:[],beat:null,created:Date.now()},ctx=null,masterGain=null,stream=null,source=null,analyser=null,raf=0,recorder=null,chunks=[],recordStart=0,playSources=[],playing=false,playStarted=0,playOffset=0,activeTrack=0,beatUrl=null,metroTimer=0,countInRunning=false,countInReady=false;
 const dbName='kls-next-db';
 function say(s){$('status').textContent=s}
 let undoStack=[],redoStack=[];
@@ -344,8 +344,8 @@ function render(){
   row.append(info);
   const lane=document.createElement('div');lane.className='lane';lane.dataset.track=i;
   t.clips.forEach((cl,j)=>{
-   const el=document.createElement('div');el.className='clip';el.dataset.track=i;el.dataset.clip=j;el.oncontextmenu=e=>{e.preventDefault();const choice=prompt('Действие с клипом: 1 — разрезать по курсору, 2 — дублировать, 3 — удалить','1');if(choice==='1')splitClipAtPlayhead(i,j);else if(choice==='2')duplicateClip(i,j);else if(choice==='3')deleteClip(i,j)};el.style.left='calc('+((cl.offset||0)*8)+'px * var(--zoom,1))';el.style.width='max(calc(24px * var(--zoom,1)),calc('+(cl.duration*8)+'px * var(--zoom,1)))';
-   const title=document.createElement('div');title.textContent=cl.name;el.append(title);
+   const el=document.createElement('div');el.className='clip';el.dataset.track=i;el.dataset.clip=j;el.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();const choice=prompt('Действие с клипом: 1 — разрезать по курсору, 2 — дублировать, 3 — удалить','1');if(choice==='1')splitClipAtPlayhead(i,j);else if(choice==='2')duplicateClip(i,j);else if(choice==='3')deleteClip(i,j)};el.style.left='calc('+((cl.offset||0)*8)+'px * var(--zoom,1))';el.style.width='max(calc(24px * var(--zoom,1)),calc('+(cl.duration*8)+'px * var(--zoom,1)))';
+   const title=document.createElement('div');title.textContent=cl.name;el.append(title);el.addEventListener('click',e=>{if(e.target.closest('audio,.clip-handle'))return;selectedClip={track:i,clip:j};document.querySelectorAll('.clip.selected').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');say('Выбран клип: '+cl.name)});
    const wave=document.createElement('div');wave.className='wave';(cl.peaks||[]).forEach(v=>{const b=document.createElement('span');b.style.height=Math.max(2,v*24)+'px';wave.append(b)});el.append(wave);
    const audio=document.createElement('audio');audio.controls=true;audio.preload='metadata';audio.src=URL.createObjectURL(new Blob([Uint8Array.from(atob(cl.data),c=>c.charCodeAt(0))],{type:cl.type}));el.append(audio);
    ['left','right'].forEach(side=>{const h=document.createElement('i');h.className='clip-handle '+side;h.title=side==='left'?'Обрезать начало':'Обрезать конец';el.append(h)});
@@ -356,6 +356,15 @@ function render(){
  });
 }
 
+
+
+function editSelectedClip(action){
+ if(!selectedClip){say('Сначала выбери аудиоклип на таймлайне.');return}
+ const {track,clip}=selectedClip;
+ if(action==='split')splitClipAtPlayhead(track,clip);
+ if(action==='duplicate')duplicateClip(track,clip);
+ if(action==='delete')deleteClip(track,clip);
+}
 
 function updatePlayhead(){
  const p=$('playhead');if(!p)return;
@@ -471,7 +480,7 @@ $('zoomIn').onclick=()=>{zoom*=1.2;applyZoom()};$('zoomOut').onclick=()=>{zoom/=
 const timeline=$('timeline');timeline.addEventListener('click',e=>{if(e.target.closest('.clip,.trackInfo,.zoom-controls'))return;if(e.target.closest('.ruler')||e.target.closest('.lane'))seekTimeline(e.clientX)});timeline.addEventListener('touchstart',e=>{if(e.touches.length===2){pinchDistance=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);pinchZoom=zoom}},{passive:true});timeline.addEventListener('touchmove',e=>{if(e.touches.length===2&&pinchDistance>0){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);zoom=pinchZoom*d/pinchDistance;applyZoom();e.preventDefault()}},{passive:false});timeline.addEventListener('touchend',e=>{if(e.touches.length<2)pinchDistance=0},{passive:true});
 
 $('undoBtn').onclick=()=>historyMove(undoStack,redoStack);$('redoBtn').onclick=()=>historyMove(redoStack,undoStack);
-$('masteringBtn').onclick=()=>openDrawer('master');$('exportMix').onclick=exportMixdown;$('openFx').onclick=()=>openDrawer('effects');$('openPitch').onclick=()=>openDrawer('pitch');$('openCleaner').onclick=()=>openDrawer('cleaner');$('openMix').onclick=()=>openDrawer('mix');$('closeDrawer').onclick=()=>$('fxDrawer').classList.remove('open');
+$('splitClipBtn').onclick=()=>editSelectedClip('split');$('duplicateClipBtn').onclick=()=>editSelectedClip('duplicate');$('deleteClipBtn').onclick=()=>editSelectedClip('delete');$('masteringBtn').onclick=()=>openDrawer('master');$('exportMix').onclick=exportMixdown;$('openFx').onclick=()=>openDrawer('effects');$('openPitch').onclick=()=>openDrawer('pitch');$('openCleaner').onclick=()=>openDrawer('cleaner');$('openMix').onclick=()=>openDrawer('mix');$('closeDrawer').onclick=()=>$('fxDrawer').classList.remove('open');
 $('bpm').onchange=()=>{$('transportBpm').textContent=$('bpm').value+' BPM';project.bpm=Number($('bpm').value);persist()};
 $('projectKey').onchange=()=>{project.key=$('projectKey').value;persist()};
 $('masterVolume').oninput=()=>{if(ctx&&masterGain)masterGain.gain.value=Number($('masterVolume').value)};
