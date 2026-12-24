@@ -468,7 +468,7 @@ function drawAutomationOverlay(lane,track,index){
  const draw=(key,pts,color,base,min,max,top,bottom,label)=>{
   const sorted=[...pts].sort((a,b)=>a.time-b.time),y=v=>bottom-(Math.max(min,Math.min(max,v))-min)/(max-min)*(bottom-top);
   const coords=[{time:0,value:base},...sorted].map(p=>[Math.max(0,Number(p.time)||0)*8*zoom,y(Number(p.value))]);
-  if(coords.length>1){const path=make('polyline',{points:coords.map(p=>p.join(',')).join(' '),fill:'none',stroke:color,'stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'});svg.append(path)}
+  if(coords.length>1){const path=make('polyline',{points:coords.map(p=>p.join(',')).join(' '),fill:'none',stroke:color,'stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'});path.setAttribute('data-line',key);svg.append(path)}
   const text=make('text',{x:5,y:top+7,fill:color,'font-size':8,'font-weight':700});text.textContent=label;svg.append(text);
   sorted.forEach((pt,n)=>{
    const circle=make('circle',{cx:Math.max(0,Number(pt.time)||0)*8*zoom,cy:y(Number(pt.value)),r:5,fill:color,stroke:'#17120b','stroke-width':2});
