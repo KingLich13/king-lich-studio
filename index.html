@@ -383,6 +383,8 @@ header .sub{font-size:7px}
  z-index:30!important;
 }
 #tracks>.playhead .playhead-handle:active{transform:scale(1.12)}
+/* Interactive automation curves */
+.lane{position:relative}.lane>svg{max-width:none}.lane>svg circle{filter:drop-shadow(0 1px 2px #000)}
 </style></head>
 <body>
 <header><div><b>KING LICH STUDIO</b><div class="sub">Твій звук — твої правила · DIGITAL AUDIO WORKSTATION</div></div><div class="sub" id="saveState">LOCAL SESSION · ГОТОВО</div></header>
@@ -453,6 +455,37 @@ function openTrackSettings(i){settingsTrack=i;$('trackNameInput').value=project.
 function closeTrackSettings(){$('trackModal').classList.remove('open');settingsTrack=-1}
 function addTrack(name){pushHistory();const type=$('trackType')?.value||'Voice';project.tracks.push({id:uid(),name:name||type+' '+(project.tracks.length+1),type,clips:[],volume:1,pan:0,mute:false,solo:false,monitor:false,fx:{},automation:{volume:[],pan:[]}});activeTrack=project.tracks.length-1;render();persist()}
 function fmt(t){let m=Math.floor(t/60),s=(t%60).toFixed(1).padStart(4,'0');return String(m).padStart(2,'0')+':'+s}
+function drawAutomationOverlay(lane,track,index){
+ const auto=track.automation||{},vol=auto.volume||[],pan=auto.pan||[];
+ if(!vol.length&&!pan.length)return;
+ const points=[...vol,...pan],maxTime=Math.max(8,...points.map(p=>Number(p.time)||0))+2;
+ const width=Math.max(lane.clientWidth,Math.ceil(maxTime*8*zoom+20)),height=92;
+ lane.style.minWidth=width+'px';
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+ svg.setAttribute('viewBox',`0 0 ${width} ${height}`);svg.setAttribute('width',width);svg.setAttribute('height',height);
+ svg.style.cssText='position:absolute;left:0;top:0;z-index:4;overflow:visible;pointer-events:none;opacity:.95';
+ const make=(tag,attrs)=>{const el=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,v));return el};
+ const draw=(key,pts,color,base,min,max,top,bottom,label)=>{
+  const sorted=[...pts].sort((a,b)=>a.time-b.time),y=v=>bottom-(Math.max(min,Math.min(max,v))-min)/(max-min)*(bottom-top);
+  const coords=[{time:0,value:base},...sorted].map(p=>[Math.max(0,Number(p.time)||0)*8*zoom,y(Number(p.value))]);
+  if(coords.length>1){const path=make('polyline',{points:coords.map(p=>p.join(',')).join(' '),fill:'none',stroke:color,'stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'});svg.append(path)}
+  const text=make('text',{x:5,y:top+7,fill:color,'font-size':8,'font-weight':700});text.textContent=label;svg.append(text);
+  sorted.forEach((pt,n)=>{
+   const circle=make('circle',{cx:Math.max(0,Number(pt.time)||0)*8*zoom,cy:y(Number(pt.value)),r:5,fill:color,stroke:'#17120b','stroke-width':2});
+   circle.style.pointerEvents='auto';circle.style.touchAction='none';circle.style.cursor='grab';circle.setAttribute('aria-label',label+' automation point');
+   circle.addEventListener('pointerdown',e=>{
+    e.preventDefault();e.stopPropagation();circle.setPointerCapture(e.pointerId);pushHistory();
+    const move=ev=>{const rect=lane.getBoundingClientRect(),x=ev.clientX-rect.left+lane.scrollLeft;pt.time=Math.max(0,Math.round(x/(8*zoom)*10)/10);const yy=ev.clientY-rect.top;pt.value=Math.max(min,Math.min(max,min+(bottom-yy)/(bottom-top)*(max-min)));circle.setAttribute('cx',pt.time*8*zoom);circle.setAttribute('cy',y(pt.value));const line=svg.querySelector('[data-line="'+key+'"]');if(line){const current=[{time:0,value:base},...sorted].map(p=>[Math.max(0,Number(p.time)||0)*8*zoom,y(Number(p.value))]);line.setAttribute('points',current.map(p=>p.join(',')).join(' '))}};
+    const done=()=>{circle.removeEventListener('pointermove',move);circle.removeEventListener('pointerup',done);circle.removeEventListener('pointercancel',done);persist();say('Точка автоматизации изменена.')};
+    circle.addEventListener('pointermove',move);circle.addEventListener('pointerup',done,{once:true});circle.addEventListener('pointercancel',done,{once:true});
+   });
+   svg.append(circle)
+  })
+ };
+ draw('volume',vol,'#e9bf58',track.volume??1,0,1.5,5,38,'VOL');
+ draw('pan',pan,'#d87991',track.pan??0,-1,1,53,87,'PAN');
+ lane.append(svg);
+}
 function render(){
  $('tracks').innerHTML='<div class="playhead" id="playhead"></div>';
  if(project.beat){const row=document.createElement('div');row.className='track';row.innerHTML='<div class="trackInfo"><strong>BEAT</strong><span class="small">Основа проекта</span><div class="track-toggles"><button class="active" disabled>M</button><button disabled>S</button></div></div><div class="lane"></div>';const lane=row.querySelector('.lane');const c=document.createElement('div');c.className='clip';c.style.left='0';c.style.width='98%';c.textContent=project.beat.name;lane.append(c);$('tracks').append(row)}
@@ -482,6 +515,7 @@ function render(){
    el.addEventListener('pointerdown',e=>{if(e.target.tagName==='AUDIO')return;if(e.button!==undefined&&e.button!==0)return;const side=e.target.classList.contains('clip-handle')?e.target.classList.contains('left')?'left':'right':'move';const x=e.clientX,orig=cl.offset||0,dur=cl.duration,trim=cl.trimStart||0;pushHistory();el.setPointerCapture(e.pointerId);el.classList.add('selected');const move=ev=>{ev.preventDefault();const delta=(ev.clientX-x)/(8*zoom);if(side==='move'){cl.offset=Math.max(0,orig+delta);el.style.left='calc('+(cl.offset*8)+'px * var(--zoom,1))'}else if(side==='right'){cl.duration=Math.max(.2,dur+delta);el.style.width='max(calc(24px * var(--zoom,1)),calc('+(cl.duration*8)+'px * var(--zoom,1)))'}else{const shift=Math.max(-trim,Math.min(dur-.2,delta));cl.trimStart=trim+shift;cl.offset=Math.max(0,orig+shift);cl.duration=Math.max(.2,dur-shift);el.style.left='calc('+(cl.offset*8)+'px * var(--zoom,1))';el.style.width='max(calc(24px * var(--zoom,1)),calc('+(cl.duration*8)+'px * var(--zoom,1)))'}};const up=()=>{el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',up);el.removeEventListener('pointercancel',up);el.classList.remove('selected');persist()};el.addEventListener('pointermove',move);el.addEventListener('pointerup',up,{once:true});el.addEventListener('pointercancel',up,{once:true})});
    lane.append(el)
   });
+  drawAutomationOverlay(lane,t,i);
   row.append(lane);$('tracks').append(row)
  });
 }
