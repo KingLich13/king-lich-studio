@@ -239,7 +239,7 @@ header .sub{font-size:8px;letter-spacing:.7px}
 .ruler{grid-template-columns:var(--track-head) repeat(12,minmax(90px,1fr));min-width:calc(var(--track-head) + 1080px)!important;width:max-content}
 .ruler:before{content:"ДОРОЖКИ / ВРЕМЯ";display:flex;align-items:center;padding-left:12px;position:sticky;left:0;z-index:5;background:#17130e;border-right:1px solid #5a4526;color:#cdb477;font:800 9px system-ui;letter-spacing:1px}
 #tracks{min-width:calc(var(--track-head) + 1080px)!important;width:max-content;background:transparent}
-.track{grid-template-columns:var(--track-head) minmax(1080px,1fr)!important;width:max-content;min-width:100%;min-height:112px}
+.track{grid-template-columns:var(--track-head) minmax(1080px,1fr)!important;width:max-content!important;min-width:100%;min-height:112px}
 .trackInfo{width:var(--track-head);min-width:var(--track-head);position:sticky;left:0;z-index:3;background:linear-gradient(90deg,#1c1711,#11100e);border-right:1px solid #594526}
 .lane{width:1080px;min-width:1080px;min-height:112px;background-size:calc(var(--timeline-unit) * 10) 100%,100% 100%}
 .clip{height:78px;top:16px;min-width:24px}
@@ -268,7 +268,7 @@ header .sub{font-size:8px;letter-spacing:.7px}
  .ruler{grid-template-columns:var(--track-head) repeat(12,90px);min-width:calc(var(--track-head) + 1080px)!important;height:30px}
  .ruler:before{width:var(--track-head);font-size:7px;padding-left:7px}
  #tracks{min-width:calc(var(--track-head) + 1080px)!important}
- .track{grid-template-columns:var(--track-head) 1080px!important;min-width:calc(var(--track-head) + 1080px);min-height:100px}
+ .track{grid-template-columns:var(--track-head) 1080px!important;width:max-content!important;min-width:calc(var(--track-head) + 1080px);min-height:100px}
  .trackInfo{width:var(--track-head);min-width:var(--track-head);padding:7px 6px}
  .trackInfo strong{font-size:9px}
  .lane{width:1080px;min-width:1080px;min-height:100px}
