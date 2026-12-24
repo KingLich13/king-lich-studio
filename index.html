@@ -419,7 +419,31 @@ function say(s){$('status').textContent=s}
 let undoStack=[],redoStack=[];
 function pushHistory(){try{undoStack.push(JSON.stringify(project));if(undoStack.length>40)undoStack.shift();redoStack=[]}catch{}}
 function historyMove(from,to){if(!from.length)return;to.push(JSON.stringify(project));project=JSON.parse(from.pop());render();persist();say('История проекта обновлена.')}
-function openDrawer(mode,trackIndex=activeTrack){activeTrack=trackIndex;const t=project.tracks[trackIndex];$('fxDrawer').classList.add('open');$('drawerTitle').textContent=mode==='master'?'MASTERING':mode==='mix'?'MIX VIEW':mode==='pitch'?'AUTOPITCH':mode==='cleaner'?'VOICE CLEANER':'EFFECTS · '+(t?.name||'TRACK');const c=$('drawerContent');c.innerHTML='';const fields=mode==='effects'?[['High-pass filter','checkbox',t?.fx?.hp??false],['Compressor','checkbox',t?.fx?.comp??false],['Noise Gate','checkbox',t?.fx?.gate??false],['Reverb Mix','range',t?.fx?.reverb??0],['Delay Mix','range',t?.fx?.delay??0],['EQ Low','range',t?.fx?.low??0],['EQ High','range',t?.fx?.high??0]]:mode==='master'?[['Master Volume','range',$('masterVolume').value],['Limiter','checkbox',true],['Auto Gain','checkbox',false],['Mastering intensity','range',50]]:mode==='pitch'?[['Key / Scale','select',project.key||'C'],['Correction strength','range',50]]:mode==='cleaner'?[['Noise reduction','range',40],['Room echo reduction','range',30],['Voice clarity','range',50]]:[['Track volume','range',t?.volume??1],['Pan','range',t?.pan??0]];fields.forEach(([label,type,val])=>{const l=document.createElement('label');l.textContent=label;const i=document.createElement(type==='select'?'select':'input');if(type==='select'){['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'].forEach(v=>{const o=document.createElement('option');o.textContent=v;i.append(o)});i.value=val}else{i.type=type;i.min=type==='range'?-1:0;i.max=type==='range'?1:1;i.step='.01';i.checked=!!val;if(type==='range')i.value=val}i.onchange=()=>{if(mode==='effects'&&t){pushHistory();t.fx=t.fx||{};const k=label==='High-pass filter'?'hp':label==='Compressor'?'comp':label==='Noise Gate'?'gate':label==='Reverb Mix'?'reverb':label==='Delay Mix'?'delay':label==='EQ Low'?'low':'high';t.fx[k]=type==='checkbox'?i.checked:Number(i.value);persist();say('Цепочка эффектов дорожки обновлена.')}};l.append(i);c.append(l)});$('drawerActions').innerHTML='';const close=document.createElement('button');close.textContent='Готово';close.onclick=()=>$('fxDrawer').classList.remove('open');$('drawerActions').append(close)}
+function openDrawer(mode,trackIndex=activeTrack){
+ activeTrack=trackIndex;const t=project.tracks[trackIndex];$('fxDrawer').classList.add('open');
+ $('drawerTitle').textContent=mode==='automation'?'TRACK AUTOMATION':mode==='master'?'MASTERING':mode==='mix'?'MIX VIEW':mode==='pitch'?'AUTOPITCH':mode==='cleaner'?'VOICE CLEANER':'EFFECTS · '+(t?.name||'TRACK');
+ const c=$('drawerContent');c.innerHTML='';
+ if(mode==='automation'&&t){
+  t.automation=t.automation||{volume:[],pan:[]};
+  const param=document.createElement('select');param.innerHTML='<option value="volume">Громкость (Volume)</option><option value="pan">Панорама (Pan)</option>';c.append(param);
+  const hint=document.createElement('p');hint.className='small';hint.textContent='Точки задаются в секундах от начала проекта. Между точками значение меняется плавно.';c.append(hint);
+  const time=document.createElement('input');time.type='number';time.min='0';time.step='.1';time.value=fmt(Math.max(0,playOffset)).replace(/^0(?=\d)/,'0');time.value=Number(playOffset.toFixed(1));time.placeholder='Время, сек.';
+  const value=document.createElement('input');value.type='number';value.step='.01';value.value='1';
+  const timeLabel=document.createElement('label');timeLabel.textContent='Время точки (сек.)';timeLabel.append(time);c.append(timeLabel);
+  const valueLabel=document.createElement('label');valueLabel.textContent='Значение';valueLabel.append(value);c.append(valueLabel);
+  const add=document.createElement('button');add.textContent='＋ Добавить / обновить точку';c.append(add);
+  const list=document.createElement('div');list.style.cssText='display:grid;gap:6px;margin-top:10px';c.append(list);
+  const bounds=()=>param.value==='volume'?{min:0,max:1.5,base:t.volume??1}:{min:-1,max:1,base:t.pan??0};
+  const refresh=()=>{const b=bounds();value.min=b.min;value.max=b.max;value.value=String(Math.max(b.min,Math.min(b.max,Number(value.value)||b.base)));list.innerHTML='';const pts=t.automation[param.value]||[];if(!pts.length){const empty=document.createElement('p');empty.className='small';empty.textContent='Пока нет точек — дорожка использует постоянное значение.';list.append(empty)}pts.forEach((pt,index)=>{const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px;border:1px solid #514127;border-radius:7px;background:#0c0b09';const txt=document.createElement('span');txt.textContent=pt.time.toFixed(2)+' сек.  →  '+pt.value.toFixed(2);txt.style.color='#e6cf9a';const edit=document.createElement('button');edit.textContent='Изменить';edit.onclick=()=>{time.value=pt.time;value.value=pt.value};const del=document.createElement('button');del.textContent='×';del.className='danger';del.onclick=()=>{pushHistory();pts.splice(index,1);persist();refresh();say('Точка автоматизации удалена.')};row.append(txt,edit,del);list.append(row)})};
+  param.onchange=()=>{value.value=String(bounds().base);refresh()};
+  add.onclick=()=>{const tm=Number(time.value),v=Number(value.value),b=bounds();if(!Number.isFinite(tm)||tm<0||!Number.isFinite(v)){say('Проверь время и значение точки.');return}pushHistory();const pts=t.automation[param.value]||(t.automation[param.value]=[]);const existing=pts.findIndex(p=>Math.abs(p.time-tm)<.005);if(existing>=0)pts[existing]={time:tm,value:Math.max(b.min,Math.min(b.max,v))};else pts.push({time:tm,value:Math.max(b.min,Math.min(b.max,v))});pts.sort((a,b)=>a.time-b.time);persist();refresh();render();say('Автоматизация '+(param.value==='volume'?'громкости':'панорамы')+' обновлена.')};
+  refresh();
+ }else{
+  const fields=mode==='effects'?[['High-pass filter','checkbox',t?.fx?.hp??false],['Compressor','checkbox',t?.fx?.comp??false],['Noise Gate','checkbox',t?.fx?.gate??false],['Reverb Mix','range',t?.fx?.reverb??0],['Delay Mix','range',t?.fx?.delay??0],['EQ Low','range',t?.fx?.low??0],['EQ High','range',t?.fx?.high??0]]:mode==='master'?[['Master Volume','range',$('masterVolume').value],['Limiter','checkbox',true],['Auto Gain','checkbox',false],['Mastering intensity','range',50]]:mode==='pitch'?[['Key / Scale','select',project.key||'C'],['Correction strength','range',50]]:mode==='cleaner'?[['Noise reduction','range',40],['Room echo reduction','range',30],['Voice clarity','range',50]]:[['Track volume','range',t?.volume??1],['Pan','range',t?.pan??0]];
+  fields.forEach(([label,type,val])=>{const l=document.createElement('label');l.textContent=label;const i=document.createElement(type==='select'?'select':'input');if(type==='select'){['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'].forEach(v=>{const o=document.createElement('option');o.textContent=v;i.append(o)});i.value=val}else{i.type=type;i.min=type==='range'?-1:0;i.max=type==='range'?1:1;i.step='.01';i.checked=!!val;if(type==='range')i.value=val}i.onchange=()=>{if(mode==='effects'&&t){pushHistory();t.fx=t.fx||{};const k=label==='High-pass filter'?'hp':label==='Compressor'?'comp':label==='Noise Gate'?'gate':label==='Reverb Mix'?'reverb':label==='Delay Mix'?'delay':label==='EQ Low'?'low':'high';t.fx[k]=type==='checkbox'?i.checked:Number(i.value);persist();say('Цепочка эффектов дорожки обновлена.')}};l.append(i);c.append(l)});
+ }
+ $('drawerActions').innerHTML='';const close=document.createElement('button');close.textContent='Готово';close.onclick=()=>$('fxDrawer').classList.remove('open');$('drawerActions').append(close)
+}
 
 function uid(){return 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 function ensureTrack(){if(!project.tracks.length)addTrack('Вокал 1');}
@@ -427,7 +451,7 @@ function applyZoom(){zoom=Math.max(.5,Math.min(3,zoom));$('timeline').style.setP
 function deleteTrack(i){if(i<0||i>=project.tracks.length)return;const name=project.tracks[i].name;if(!confirm('Удалить дорожку «'+name+'» вместе со всеми её клипами?'))return;pushHistory();project.tracks.splice(i,1);activeTrack=Math.max(0,Math.min(activeTrack,project.tracks.length-1));render();persist();say('Дорожка удалена.')}
 function openTrackSettings(i){settingsTrack=i;$('trackNameInput').value=project.tracks[i]?.name||'';$('trackModal').classList.add('open')}
 function closeTrackSettings(){$('trackModal').classList.remove('open');settingsTrack=-1}
-function addTrack(name){pushHistory();const type=$('trackType')?.value||'Voice';project.tracks.push({id:uid(),name:name||type+' '+(project.tracks.length+1),type,clips:[],volume:1,pan:0,mute:false,solo:false,monitor:false,fx:{}});activeTrack=project.tracks.length-1;render();persist()}
+function addTrack(name){pushHistory();const type=$('trackType')?.value||'Voice';project.tracks.push({id:uid(),name:name||type+' '+(project.tracks.length+1),type,clips:[],volume:1,pan:0,mute:false,solo:false,monitor:false,fx:{},automation:{volume:[],pan:[]}});activeTrack=project.tracks.length-1;render();persist()}
 function fmt(t){let m=Math.floor(t/60),s=(t%60).toFixed(1).padStart(4,'0');return String(m).padStart(2,'0')+':'+s}
 function render(){
  $('tracks').innerHTML='<div class="playhead" id="playhead"></div>';
@@ -444,6 +468,7 @@ function render(){
   [['VOL',0,1.5,.01,t.volume,'volume'],['PAN',-1,1,.01,t.pan,'pan']].forEach(([label,min,max,step,val,key])=>{const l=document.createElement('label');l.textContent=label;const inp=document.createElement('input');inp.type='range';inp.min=min;inp.max=max;inp.step=step;inp.value=val;inp.oninput=()=>{t[key]=Number(inp.value)};inp.onchange=()=>{persist()};l.append(inp);mix.append(l)});info.append(mix);
   const tools=document.createElement('div');tools.className='track-tools';
   const fx=document.createElement('button');fx.className='fx-open';fx.textContent='FX';fx.onclick=()=>openDrawer('effects',i);tools.append(fx);
+  const auto=document.createElement('button');auto.className='fx-open';auto.textContent='AUTO';auto.onclick=()=>openDrawer('automation',i);tools.append(auto);
   const mon=document.createElement('button');mon.className='monitor-toggle';mon.textContent=t.monitor?'MON ✓':'MON';mon.onclick=()=>{t.monitor=!t.monitor;render();persist();say('Мониторинг входа '+(t.monitor?'включён':'выключен'))};tools.append(mon);
   const menu=document.createElement('button');menu.className='menu-open';menu.textContent='⋯';menu.onclick=()=>openTrackSettings(i);tools.append(menu);info.append(tools);
   row.append(info);
@@ -535,6 +560,20 @@ async function refreshMic(){try{await navigator.mediaDevices.getUserMedia({audio
 async function startMeter(){await audioContext();try{stream=await navigator.mediaDevices.getUserMedia({audio:{deviceId:$('micSelect').value?{exact:$('micSelect').value}:undefined,echoCancellation:false,noiseSuppression:false,autoGainControl:false}});source=ctx.createMediaStreamSource(stream);analyser=ctx.createAnalyser();analyser.fftSize=1024;source.connect(analyser);if($('monitor').checked)source.connect(ctx.destination);const data=new Float32Array(analyser.fftSize);const tick=()=>{if(!analyser)return;analyser.getFloatTimeDomainData(data);let sum=0;for(const v of data)sum+=v*v;const rms=Math.sqrt(sum/data.length);const db=rms>0?20*Math.log10(rms):-90;$('meterBar').style.width=Math.max(0,Math.min(100,(db+60)*1.65))+'%';$('meterDb').textContent=db.toFixed(0)+' dB';raf=requestAnimationFrame(tick)};tick();return stream}catch(e){say('Не удалось открыть микрофон: '+e.message);throw e}}
 async function startRecording(){if($('countIn').checked&&!countInRunning&&!countInReady){await doCountIn();countInReady=true;return startRecording()}countInReady=false;if(recorder&&recorder.state==='recording')return;if(!project.tracks.length){say('Сначала добавь вокальную дорожку.');return}say('Запрашиваю микрофон…');try{const s=await startMeter();const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(x=>MediaRecorder.isTypeSupported(x));recorder=new MediaRecorder(s,mime?{mimeType:mime}:undefined);chunks=[];recordStart=ctx.currentTime;const clipStart=playing?(playOffset+ctx.currentTime-playStarted):playOffset;recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onerror=e=>say('Ошибка записи: '+(e.error?.message||'неизвестная ошибка'));recorder.onstop=async()=>{try{const blob=new Blob(chunks,{type:recorder.mimeType||'audio/webm'});if(blob.size<1500){say('Запись пустая. Клип не создан. Проверь микрофон и разрешение.');return}const ab=await blob.arrayBuffer();const decoded=await ctx.decodeAudioData(ab.slice(0));const ch=decoded.getChannelData(0);let sum=0;for(let i=0;i<ch.length;i+=Math.max(1,Math.floor(ch.length/2000)))sum+=ch[i]*ch[i];const rms=Math.sqrt(sum/Math.ceil(ch.length/Math.max(1,Math.floor(ch.length/2000))));if(rms<0.001){say('Сигнал слишком тихий. Пустой клип не добавлен.');return}const peaks=[];for(let i=0;i<ch.length;i+=Math.ceil(ch.length/50)){let peak=0;for(let j=i;j<Math.min(i+Math.ceil(ch.length/50),ch.length);j++)peak=Math.max(peak,Math.abs(ch[j]));peaks.push(peak)}const data=await blobToBase64(blob);project.tracks[activeTrack].clips.push({name:'Дубль '+(project.tracks[activeTrack].clips.length+1),data,type:blob.type,duration:decoded.duration,offset:clipStart,trimStart:0,peaks});render();await persist();say('Записан реальный аудиоклип · '+fmt(decoded.duration));}catch(e){say('Не удалось обработать аудиозапись: '+e.message)}finally{cleanupMic()}};recorder.start(250);$('record').textContent='■ Завершить';say('ИДЁТ ЗАПИСЬ. Говори в микрофон.');}catch(e){cleanupMic()}}
 
+function automationValueAt(points,base,time){
+ const pts=Array.isArray(points)?[...points].filter(p=>Number.isFinite(Number(p.time))&&Number.isFinite(Number(p.value))).sort((a,b)=>a.time-b.time):[];
+ if(!pts.length)return base;
+ if(time<=pts[0].time)return Number(pts[0].value);
+ for(let i=1;i<pts.length;i++){if(time<=pts[i].time){const a=pts[i-1],b=pts[i],span=b.time-a.time,k=span>0?(time-a.time)/span:1;return Number(a.value)+(Number(b.value)-Number(a.value))*k}}
+ return Number(pts[pts.length-1].value)
+}
+function scheduleAutomation(param,points,base,clipStart,clipDuration,timelineOffset,anchor){
+ const start=Math.max(0,clipStart),end=clipStart+clipDuration,active=Math.max(start,timelineOffset),when=anchor+Math.max(0,start-timelineOffset);
+ const pts=Array.isArray(points)?[...points].filter(p=>Number.isFinite(Number(p.time))&&Number.isFinite(Number(p.value))).sort((a,b)=>a.time-b.time):[];
+ param.cancelScheduledValues(when);
+ param.setValueAtTime(automationValueAt(pts,base,active),when);
+ pts.forEach(p=>{const tm=Number(p.time);if(tm>active+.0001&&tm<end){param.linearRampToValueAtTime(Number(p.value),anchor+Math.max(0,tm-timelineOffset))}});
+}
 function connectTrackFx(input,fx,destination){
  let node=input;
  if(fx.hp){const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=85;node.connect(hp);node=hp}
@@ -565,7 +604,7 @@ async function play(){
  await audioContext();
  const anySolo=project.tracks.some(t=>t.solo),items=[];
  if(project.beat)items.push({data:project.beat.data,type:project.beat.type,offset:0,duration:undefined,trimStart:0,volume:1,pan:0,mute:false,fx:{}});
- project.tracks.forEach(t=>t.clips.forEach(c=>items.push({...c,volume:t.volume??1,pan:t.pan??0,fx:t.fx||{},mute:t.mute||(anySolo&&!t.solo)})));
+ project.tracks.forEach(t=>t.clips.forEach(c=>items.push({...c,volume:t.volume??1,pan:t.pan??0,fx:t.fx||{},automation:t.automation||{},mute:t.mute||(anySolo&&!t.solo)})));
  const decoded=[];
  for(const item of items){if(item.mute||!item.data)continue;try{const raw=Uint8Array.from(atob(item.data),c=>c.charCodeAt(0));const buf=await ctx.decodeAudioData(raw.buffer.slice(0));decoded.push({item,buf})}catch(e){say('Не удалось декодировать '+(item.name||'аудио')+': '+e.message)}}
  const anchor=ctx.currentTime+.06;playStarted=anchor;playing=true;playSources=[];
@@ -575,9 +614,10 @@ async function play(){
   const remaining=Math.max(0,sourceDuration-skip),when=anchor+Math.max(0,startAt-playOffset);
   if(remaining<=.01)continue;
   const src=ctx.createBufferSource();src.buffer=buf;
-  const gain=ctx.createGain();gain.gain.value=item.volume??1;
+  const gain=ctx.createGain();
+  scheduleAutomation(gain.gain,item.automation?.volume,item.volume??1,startAt,sourceDuration,playOffset,anchor);
   const pan=ctx.createStereoPanner?ctx.createStereoPanner():null;
-  if(pan)pan.pan.value=item.pan??0;
+  if(pan)scheduleAutomation(pan.pan,item.automation?.pan,item.pan??0,startAt,sourceDuration,playOffset,anchor);
   src.connect(gain);
   const out=pan||masterGain;connectTrackFx(gain,item.fx||{},out);
   if(pan)pan.connect(masterGain);
@@ -620,8 +660,10 @@ async function exportMixdown(){
   const bpm=Math.max(40,Number($('bpm').value)||95);
   decoded.forEach(({it,buf,trim,duration})=>{
    const src=off.createBufferSource();src.buffer=buf;
-   const gain=off.createGain();gain.gain.value=it.volume??1;
+   const gain=off.createGain();
+   scheduleAutomation(gain.gain,it.automation?.volume,it.volume??1,Math.max(0,it.offset||0),duration,0,0);
    const pan=off.createStereoPanner?off.createStereoPanner():null;
+   if(pan)scheduleAutomation(pan.pan,it.automation?.pan,it.pan??0,Math.max(0,it.offset||0),duration,0,0);
    src.connect(gain);
    if(pan){pan.pan.value=it.pan??0;connectOfflineFx(off,gain,it.fx||{},pan,bpm);pan.connect(master)}
    else connectOfflineFx(off,gain,it.fx||{},master,bpm);
