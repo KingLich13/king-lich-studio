@@ -486,6 +486,35 @@ header .sub{font-size:7px}
 #tracks .track{
   position:relative;
 }
+
+/* Compact track rows + reorder tracks from the header column */
+#tracks .track{min-height:74px!important}
+#tracks .lane{min-height:74px!important}
+#tracks .trackInfo{min-height:74px!important;padding:5px 7px!important;gap:2px}
+#tracks .trackInfo strong{margin:0 0 2px!important;font-size:10px}
+#tracks .trackInfo .small{font-size:8px;line-height:1.1}
+#tracks .track-toggles{margin:2px 0!important;gap:3px}
+#tracks .track-toggles button{padding:3px 6px!important;min-width:23px;font-size:8px!important}
+#tracks .track-mix{gap:3px!important;margin:2px 0!important}
+#tracks .track-mix label{font-size:7px!important;gap:3px}
+#tracks .track-mix input{height:10px!important}
+#tracks .track-tools{gap:3px!important;margin-top:2px!important}
+#tracks .track-tools button{padding:3px 5px!important;font-size:8px!important}
+#tracks .clip{top:8px!important;height:58px!important}
+#tracks .wave{height:29px!important;margin-top:2px!important}
+#tracks .trackInfo{cursor:grab;touch-action:pan-y}
+#tracks .trackInfo.track-dragging{cursor:grabbing;opacity:.72;outline:2px solid #d8ad4e;outline-offset:-2px;transform:scale(.985)}
+#tracks .track.drop-before{box-shadow:inset 0 3px 0 #e4bd62}
+#tracks .track.drop-after{box-shadow:inset 0 -3px 0 #e4bd62}
+@media(max-width:650px){
+ #tracks .track{min-height:70px!important}
+ #tracks .lane{min-height:70px!important}
+ #tracks .trackInfo{min-height:70px!important;padding:4px 6px!important}
+ #tracks .trackInfo strong{font-size:9px}
+ #tracks .trackInfo .small{font-size:7px}
+ #tracks .clip{top:7px!important;height:56px!important}
+ #tracks .wave{height:27px!important}
+}
 </style></head>
 <body>
 <header><div><b>KING LICH STUDIO</b><div class="sub">Твій звук — твої правила · DIGITAL AUDIO WORKSTATION</div></div><div class="sub" id="saveState">LOCAL SESSION · ГОТОВО</div></header>
@@ -641,6 +670,50 @@ function render(){
   row.append(lane);$('tracks').append(row)
  });
 }
+
+
+/* Long-press reorder: only the track-header column starts a track drag. */
+(()=>{
+ const host=$('tracks');let pending=null,drag=null,holdTimer=0;
+ const clear=()=>{clearTimeout(holdTimer);if(drag?.row){drag.row.classList.remove('track-dragging');drag.row.closest('.track')?.classList.remove('drop-before','drop-after')}document.querySelectorAll('#tracks .track.drop-before,#tracks .track.drop-after').forEach(x=>x.classList.remove('drop-before','drop-after'));pending=null;drag=null};
+ host.addEventListener('pointerdown',e=>{
+  const info=e.target.closest('.trackInfo'),row=info?.closest('.track');
+  if(!info||!row||!row.dataset.track||e.button!==0||e.target.closest('button,input,select,label,audio'))return;
+  pending={id:e.pointerId,row,info,startX:e.clientX,startY:e.clientY};
+  holdTimer=setTimeout(()=>{
+   if(!pending||pending.id!==e.pointerId)return;
+   drag={id:e.pointerId,row,info,from:Number(row.dataset.track),to:Number(row.dataset.track)};
+   info.classList.add('track-dragging');
+   try{info.setPointerCapture(e.pointerId)}catch{}
+   say('Дорожка захвачена — перетащи её выше или ниже.');
+  },320);
+ });
+ host.addEventListener('pointermove',e=>{
+  if(pending&&pending.id===e.pointerId&&!drag&&Math.hypot(e.clientX-pending.startX,e.clientY-pending.startY)>9){clearTimeout(holdTimer);pending=null;return}
+  if(!drag||drag.id!==e.pointerId)return;
+  e.preventDefault();
+  const under=document.elementFromPoint(e.clientX,e.clientY)?.closest('#tracks .track[data-track]');
+  document.querySelectorAll('#tracks .track.drop-before,#tracks .track.drop-after').forEach(x=>x.classList.remove('drop-before','drop-after'));
+  if(!under||under===drag.row)return;
+  const rect=under.getBoundingClientRect(),after=e.clientY>rect.top+rect.height/2;
+  under.classList.add(after?'drop-after':'drop-before');
+  drag.to=Number(under.dataset.track)+(after?1:0);
+ });
+ const finish=e=>{
+  if(pending&&pending.id===e.pointerId&&!drag){clear();return}
+  if(!drag||drag.id!==e.pointerId)return;
+  const from=drag.from;let to=drag.to;
+  if(to>from)to--;
+  const moved=project.tracks.splice(from,1)[0];
+  to=Math.max(0,Math.min(project.tracks.length,to));
+  project.tracks.splice(to,0,moved);
+  clear();
+  if(from!==to){pushHistory();activeTrack=to;render();persist();say('Дорожка перемещена на позицию '+(to+1)+'.')}
+  else render();
+ };
+ host.addEventListener('pointerup',finish);
+ host.addEventListener('pointercancel',e=>{if(pending?.id===e.pointerId||drag?.id===e.pointerId)clear()});
+})();
 
 
 
