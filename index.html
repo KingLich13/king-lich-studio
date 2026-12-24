@@ -980,3 +980,24 @@ setInterval(()=>{if(playing){playOffset=playOffset; $('clock').textContent=fmt(p
 load();$('transportBpm').textContent=($('bpm').value||95)+' BPM';if(!navigator.mediaDevices?.getUserMedia){say('Этот браузер не поддерживает запись микрофона. Открой сайт по HTTPS в современном браузере.')}
 })();
 </script></body></html>
+/* FIX: keep the track-header column as a protected, non-overlapping zone.
+   The playhead belongs to the scrolling grid and must pass behind sticky headers. */
+#tracks>.playhead{
+ z-index:2!important;
+}
+.trackInfo{
+ position:sticky!important;
+ left:0!important;
+ z-index:5!important;
+ isolation:isolate;
+}
+.ruler:before{
+ z-index:7!important;
+}
+.timeline:after{
+ content:none!important;
+ display:none!important;
+}
+.marquee-box{
+ max-width:calc(100% - var(--track-head,136px));
+}
