@@ -675,7 +675,7 @@ function render(){
 /* Long-press reorder: only the track-header column starts a track drag. */
 (()=>{
  const host=$('tracks');let pending=null,drag=null,holdTimer=0;
- const clear=()=>{clearTimeout(holdTimer);if(drag?.info)drag.info.classList.remove('track-dragging');if(drag?.row)drag.row.classList.remove('drop-before','drop-after')document.querySelectorAll('#tracks .track.drop-before,#tracks .track.drop-after').forEach(x=>x.classList.remove('drop-before','drop-after'));pending=null;drag=null};
+ const clear=()=>{clearTimeout(holdTimer);if(drag?.info)drag.info.classList.remove('track-dragging');if(drag?.row)drag.row.classList.remove('drop-before','drop-after');document.querySelectorAll('#tracks .track.drop-before,#tracks .track.drop-after').forEach(x=>x.classList.remove('drop-before','drop-after'));pending=null;drag=null};
  host.addEventListener('pointerdown',e=>{
   const info=e.target.closest('.trackInfo'),row=info?.closest('.track');
   if(!info||!row||!row.dataset.track||e.button!==0||e.target.closest('button,input,select,label,audio'))return;
