@@ -371,6 +371,18 @@ header .sub{font-size:7px}
  visibility:visible!important;
 }
 
+/* Playhead grab point: draggable independently from timeline panning */
+#tracks>.playhead{pointer-events:none!important}
+#tracks>.playhead .playhead-handle{
+ position:absolute!important;top:-10px!important;left:-9px!important;
+ width:19px!important;height:19px!important;min-width:19px!important;
+ padding:0!important;border:2px solid #f6dfa5!important;border-radius:50%!important;
+ background:radial-gradient(circle at 35% 30%,#fff4cf,#d6a94b 65%,#805b20)!important;
+ box-shadow:0 0 0 3px #d6a94b33,0 0 12px #f0c66c!important;
+ cursor:ew-resize!important;touch-action:none!important;pointer-events:auto!important;
+ z-index:30!important;
+}
+#tracks>.playhead .playhead-handle:active{transform:scale(1.12)}
 </style></head>
 <body>
 <header><div><b>KING LICH STUDIO</b><div class="sub">Твій звук — твої правила · DIGITAL AUDIO WORKSTATION</div></div><div class="sub" id="saveState">LOCAL SESSION · ГОТОВО</div></header>
@@ -395,7 +407,7 @@ header .sub{font-size:7px}
 <div class="bottom-tools"><button id="splitClipBtn">Разрезать</button><button id="duplicateClipBtn">Дубль</button><button id="deleteClipBtn">Удалить клип</button><button id="openFx">Effects</button><button id="openPitch">AutoPitch</button><button id="openCleaner">Voice Cleaner</button><button id="openMix">Mix View</button></div><p class="small">Реальная запись с микрофона · локальное сохранение · без облачной регистрации.</p>
 </main>
 <div class="bottom-drawer" id="fxDrawer"><div class="drawer-head"><strong id="drawerTitle">TRACK PROCESSING</strong><button id="closeDrawer">Закрыть</button></div><div class="drawer-grid" id="drawerContent"></div><div class="drawer-actions" id="drawerActions"></div></div>
-<div class="modal" id="trackModal"><div class="sheet track-settings-sheet"><h3>⚙ Настройки дорожки</h3><label>Название дорожки<input id="trackNameInput" maxlength="48"></label><div style="display:flex;gap:8px"><button id="saveTrackSettings">Сохранить</button><button id="closeTrackSettings" class="danger">Закрыть</button></div></div></div>
+<div class="modal" id="trackModal"><div class="sheet track-settings-sheet"><h3>⚙ Настройки дорожки</h3><label>Название дорожки<input id="trackNameInput" maxlength="48"></label><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="saveTrackSettings">Сохранить</button><button id="deleteTrackSettings" class="danger">Удалить дорожку</button><button id="closeTrackSettings" class="danger">Закрыть</button></div></div></div>
 <div class="modal" id="modal"><div class="sheet"><h3>Новый проект</h3><input id="projectName" placeholder="Название проекта" style="width:100%;padding:12px;background:#090909;border:1px solid #555;color:white;border-radius:8px"><button id="createProject">Создать проект</button><button id="cancelModal" class="danger">Отмена</button></div></div>
 <script>
 (()=>{
@@ -463,6 +475,18 @@ function updatePlayhead(){
  const p=$('playhead');if(!p)return;
  const head=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--track-head'))||145;
  p.style.left='calc('+head+'px + '+(playOffset*8*zoom)+'px)';
+ let knob=p.querySelector('.playhead-handle');
+ if(!knob){
+  knob=document.createElement('button');knob.type='button';knob.className='playhead-handle';knob.setAttribute('aria-label','Переместить курсор воспроизведения');knob.title='Зажми и перетащи курсор по таймлайну';
+  knob.addEventListener('pointerdown',e=>{
+   if(e.button!==undefined&&e.button!==0)return;
+   e.preventDefault();e.stopPropagation();knob.setPointerCapture(e.pointerId);
+   const move=ev=>{const rect=$('timeline').getBoundingClientRect();const x=ev.clientX-rect.left+$('timeline').scrollLeft-head;playOffset=Math.max(0,x/(8*zoom));updatePlayhead();$('clock').textContent=fmt(playOffset);};
+   const finish=ev=>{try{if(knob.hasPointerCapture(ev.pointerId))knob.releasePointerCapture(ev.pointerId)}catch{}knob.removeEventListener('pointermove',move);knob.removeEventListener('pointerup',finish);knob.removeEventListener('pointercancel',finish);};
+   knob.addEventListener('pointermove',move);knob.addEventListener('pointerup',finish);knob.addEventListener('pointercancel',finish);
+  });
+  p.append(knob);
+ }
 }
 function seekTimeline(clientX){
  const rect=$('timeline').getBoundingClientRect();
@@ -569,8 +593,8 @@ function audioBufferToWav(buffer){
 }
 
 function stop(){if(metroTimer){clearInterval(metroTimer);metroTimer=0}playSources.forEach(s=>{try{s.stop()}catch{}});playSources=[];playing=false;playOffset=0;$('play').textContent='▶';$('clock').textContent='00:00.0';updatePlayhead();say('Остановлено. Курсор возвращён в начало.')}
-$('zoomIn').onclick=()=>{zoom*=1.2;applyZoom()};$('zoomOut').onclick=()=>{zoom/=1.2;applyZoom()};$('zoomReset').onclick=()=>{zoom=1;applyZoom()};$('closeTrackSettings').onclick=closeTrackSettings;$('saveTrackSettings').onclick=()=>{if(settingsTrack>=0&&project.tracks[settingsTrack]){project.tracks[settingsTrack].name=$('trackNameInput').value.trim()||'Вокал';render();persist();say('Настройки дорожки сохранены.')}closeTrackSettings()};
-const timeline=$('timeline');let panPointer=null,panX=0,panY=0,panMoved=false,suppressTimelineClick=false;timeline.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&panPointer!==null)return;if(e.target.closest('.clip,.trackInfo,.zoom-controls,button,input,select,audio,.bottom-drawer'))return;if(!(e.target.closest('.ruler')||e.target.closest('.lane')||e.target===timeline||e.target.closest('#tracks')))return;panPointer=e.pointerId;panX=e.clientX;panY=e.clientY;panMoved=false;timeline.classList.add('is-panning');timeline.setPointerCapture(e.pointerId);e.preventDefault()});timeline.addEventListener('pointermove',e=>{if(panPointer!==e.pointerId)return;const dx=e.clientX-panX,dy=e.clientY-panY;if(Math.abs(dx)+Math.abs(dy)>2)panMoved=true;timeline.scrollLeft-=dx;timeline.scrollTop-=dy;panX=e.clientX;panY=e.clientY;e.preventDefault()});const finishPan=e=>{if(panPointer!==e.pointerId)return;timeline.releasePointerCapture?.(e.pointerId);panPointer=null;timeline.classList.remove('is-panning');if(panMoved){suppressTimelineClick=true;setTimeout(()=>suppressTimelineClick=false,80)} };timeline.addEventListener('pointerup',finishPan);timeline.addEventListener('pointercancel',finishPan);timeline.addEventListener('click',e=>{if(suppressTimelineClick){e.preventDefault();e.stopPropagation();return}if(e.target.closest('.clip,.trackInfo,.zoom-controls'))return;if(e.target.closest('.ruler')||e.target.closest('.lane'))seekTimeline(e.clientX)});timeline.addEventListener('touchstart',e=>{if(e.touches.length===2){panPointer=null;timeline.classList.remove('is-panning');pinchDistance=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);pinchZoom=zoom}},{passive:true});timeline.addEventListener('touchmove',e=>{if(e.touches.length===2&&pinchDistance>0){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);zoom=pinchZoom*d/pinchDistance;applyZoom();e.preventDefault()}},{passive:false});timeline.addEventListener('touchend',e=>{if(e.touches.length<2)pinchDistance=0},{passive:true});
+$('zoomIn').onclick=()=>{zoom*=1.2;applyZoom()};$('zoomOut').onclick=()=>{zoom/=1.2;applyZoom()};$('zoomReset').onclick=()=>{zoom=1;applyZoom()};$('closeTrackSettings').onclick=closeTrackSettings;$('deleteTrackSettings').onclick=()=>{const i=settingsTrack;closeTrackSettings();deleteTrack(i)};$('saveTrackSettings').onclick=()=>{if(settingsTrack>=0&&project.tracks[settingsTrack]){project.tracks[settingsTrack].name=$('trackNameInput').value.trim()||'Вокал';render();persist();say('Настройки дорожки сохранены.')}closeTrackSettings()};
+const timeline=$('timeline');let panPointer=null,panX=0,panY=0,panMoved=false,suppressTimelineClick=false;timeline.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&panPointer!==null)return;if(e.target.closest('.clip,.trackInfo,.zoom-controls,.playhead-handle,.playhead,button,input,select,audio,.bottom-drawer'))return;if(!(e.target.closest('.ruler')||e.target.closest('.lane')||e.target===timeline||e.target.closest('#tracks')))return;panPointer=e.pointerId;panX=e.clientX;panY=e.clientY;panMoved=false;timeline.classList.add('is-panning');timeline.setPointerCapture(e.pointerId);e.preventDefault()});timeline.addEventListener('pointermove',e=>{if(panPointer!==e.pointerId)return;const dx=e.clientX-panX,dy=e.clientY-panY;if(Math.abs(dx)+Math.abs(dy)>2)panMoved=true;timeline.scrollLeft-=dx;timeline.scrollTop-=dy;panX=e.clientX;panY=e.clientY;e.preventDefault()});const finishPan=e=>{if(panPointer!==e.pointerId)return;timeline.releasePointerCapture?.(e.pointerId);panPointer=null;timeline.classList.remove('is-panning');if(panMoved){suppressTimelineClick=true;setTimeout(()=>suppressTimelineClick=false,80)} };timeline.addEventListener('pointerup',finishPan);timeline.addEventListener('pointercancel',finishPan);timeline.addEventListener('click',e=>{if(suppressTimelineClick){e.preventDefault();e.stopPropagation();return}if(e.target.closest('.clip,.trackInfo,.zoom-controls'))return;if(e.target.closest('.ruler')||e.target.closest('.lane'))seekTimeline(e.clientX)});timeline.addEventListener('touchstart',e=>{if(e.touches.length===2){panPointer=null;timeline.classList.remove('is-panning');pinchDistance=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);pinchZoom=zoom}},{passive:true});timeline.addEventListener('touchmove',e=>{if(e.touches.length===2&&pinchDistance>0){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);zoom=pinchZoom*d/pinchDistance;applyZoom();e.preventDefault()}},{passive:false});timeline.addEventListener('touchend',e=>{if(e.touches.length<2)pinchDistance=0},{passive:true});
 
 $('undoBtn').onclick=()=>historyMove(undoStack,redoStack);$('redoBtn').onclick=()=>historyMove(redoStack,undoStack);
 $('splitClipBtn').onclick=()=>editSelectedClip('split');$('duplicateClipBtn').onclick=()=>editSelectedClip('duplicate');$('deleteClipBtn').onclick=()=>editSelectedClip('delete');$('masteringBtn').onclick=()=>openDrawer('master');$('exportMix').onclick=exportMixdown;$('openFx').onclick=()=>openDrawer('effects');$('openPitch').onclick=()=>openDrawer('pitch');$('openCleaner').onclick=()=>openDrawer('cleaner');$('openMix').onclick=()=>openDrawer('mix');$('closeDrawer').onclick=()=>$('fxDrawer').classList.remove('open');
