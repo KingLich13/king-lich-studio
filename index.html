@@ -90,6 +90,98 @@ p.small{margin:0;padding:3px 5px;color:#766d5e;font-size:9px}
 .timeline{--zoom:1}.ruler{min-width:calc(930px * var(--zoom,1))!important;grid-template-columns:repeat(12,1fr)}#tracks{position:relative;min-width:calc(930px * var(--zoom,1))}.lane{background-size:calc(120px * var(--zoom,1)) 100%,100% 100%}.clip{transform-origin:left center}.track{grid-template-columns:128px minmax(calc(800px * var(--zoom,1)),1fr)}.timeline{touch-action:pan-x pan-y;overscroll-behavior:contain}.zoom-controls{display:flex;align-items:center;gap:5px;margin-left:auto}.zoom-controls button{padding:5px 9px;font-size:13px}.zoom-controls #zoomValue{font:10px ui-monospace,monospace;color:#d9c18b;min-width:38px;text-align:center}.track-settings-sheet{display:grid;gap:10px}.track-settings-sheet label{display:grid;gap:5px;align-items:start}.track-settings-sheet input{width:100%;padding:10px;background:#090807;border:1px solid #554326;color:#f5e6c3;border-radius:7px}
 @media(min-width:900px){.track{grid-template-columns:230px minmax(calc(1000px * var(--zoom,1)),1fr)}}
 @media(max-width:650px){.track{grid-template-columns:128px minmax(calc(800px * var(--zoom,1)),1fr)}.track-actions{gap:3px}.track-actions button{padding:6px!important}}
+
+/* === KING LICH STUDIO: BANDLAB-STYLE MOBILE ARRANGEMENT === */
+:root{--bg:#050505;--panel:#101010;--line:#292929;--gold:#d6ad55}
+html,body{height:100%;overflow:hidden;background:#050505}
+body{display:flex;flex-direction:column}
+header{flex:0 0 54px;height:54px;min-height:54px;padding:0 12px;background:#080808;border-bottom:1px solid #29221a;box-shadow:none}
+header>div:first-child:before{width:31px;height:31px;border-radius:50%;font-size:19px}
+header b{font-size:13px;letter-spacing:1.6px}
+header .sub{font-size:8px;letter-spacing:.7px}
+#saveState{font-size:8px;padding:5px 7px}
+.wrap{height:calc(100dvh - 54px);min-height:0;max-width:none;padding:6px 7px 7px;gap:5px;display:flex;flex-direction:column;overflow:hidden}
+.toolbar{order:0;flex:0 0 auto;min-height:0;padding:5px 6px;gap:5px;border-radius:7px;background:#101010;box-shadow:none}
+.toolbar:before{display:none}
+.toolbar button{font-size:9px;padding:6px 7px;border-radius:5px}
+.toolbar label{font-size:8px;gap:3px}
+.toolbar input[type=file]{font-size:8px;max-width:75px}
+#newProject{margin-right:auto}
+#addTrack{margin-left:0}
+.device{order:1;flex:0 0 auto;min-height:0;padding:4px 7px;gap:6px;border-radius:6px;background:#0c0c0c;box-shadow:none}
+.device:before{content:"INPUT";width:auto;border:0;padding:0 5px 0 0;font-size:8px}
+.device label{font-size:8px;gap:4px}
+.device select{max-width:115px;padding:4px 5px;font-size:9px}
+#refreshMic{padding:4px 6px;font-size:8px}
+#monitor{width:12px;height:12px}
+#status{order:2;flex:0 0 auto;min-height:15px;padding:1px 6px;font-size:9px;border-left-width:2px}
+.workspace-label{order:3;flex:0 0 auto;padding:2px 3px 1px;align-items:center;gap:5px}
+.workspace-label strong{font-size:9px;letter-spacing:1.3px;color:#e2c174}
+.workspace-label>span{font-size:7px}
+.zoom-controls{gap:3px}
+.zoom-controls button{padding:3px 7px;font-size:11px}
+.zoom-controls #zoomValue{font-size:8px;min-width:30px}
+.timeline{order:4;flex:1 1 auto;min-height:0;width:100%;border:1px solid #38312a;border-radius:5px;background:#070707;overflow:auto;position:relative;overscroll-behavior:contain;scrollbar-width:thin}
+.ruler{height:29px;min-width:990px!important;width:990px;position:sticky;top:0;z-index:4;display:grid;grid-template-columns:150px repeat(7,120px);gap:0;padding:0;background:#17130e;border-bottom:1px solid #4b3b24;font-size:9px}
+.ruler:before{content:"TRACK / TIME";display:flex;align-items:center;padding-left:9px;color:#bca16b;background:#17130e;border-right:1px solid #46351f;font:700 8px system-ui;letter-spacing:.8px;position:sticky;left:0;z-index:2}
+.ruler span{display:flex;align-items:center;padding-left:8px;border-left:1px solid #302719;color:#bca879}
+#tracks{position:relative;min-width:990px!important;width:990px;background:repeating-linear-gradient(90deg,transparent 0 269px,#29231b 269px 270px)}
+.track{width:990px;min-width:990px;display:grid;grid-template-columns:150px 840px!important;min-height:91px;background:#090909;border-bottom:1px solid #26221d}
+.track:nth-child(even){background:#0d0c0b}
+.trackInfo{width:150px;min-width:150px;position:sticky;left:0;z-index:3;padding:8px 7px;background:#111;border-right:1px solid #51402a;box-shadow:4px 0 8px #0009;display:flex;flex-direction:column;justify-content:center}
+.trackInfo strong{font-size:9px;line-height:1.2;letter-spacing:.4px;margin:0 0 4px;color:var(--track-color,#d6ad55);white-space:normal;overflow-wrap:anywhere}
+.trackInfo .small{font-size:7px;line-height:1.2;color:#8c877e}
+.track-actions{margin-top:6px;gap:3px;flex-wrap:nowrap}
+.track-actions button{margin:0!important;min-width:0;padding:4px 6px!important;font-size:8px!important;border-radius:4px}
+.track-actions .track-rec{color:#ffb5b5;background:#32171b;border-color:#71313a}
+.track-actions .track-settings{color:#e6cb8c;background:#241e13;border-color:#66502b}
+.track-actions .track-delete{color:#eaa8a8;background:#211416;border-color:#5c3035}
+.lane{width:840px;min-width:840px;min-height:91px;position:relative;overflow:visible;background-image:linear-gradient(90deg,#342c20 1px,transparent 1px),linear-gradient(0deg,transparent 49%,#ffffff08 50%,transparent 51%);background-size:120px 100%,100% 100%}
+.clip{top:12px;height:66px;min-width:16px;border:1px solid var(--track-color,#b18b43);border-radius:4px;padding:4px 6px;background:color-mix(in srgb,var(--track-color,#9b793e) 25%,#100f0d);box-shadow:inset 0 1px #ffffff19,0 2px 6px #0008}
+.clip>div:first-child{font-size:8px;color:var(--track-color,#e5c47b)}
+.wave{height:36px;margin-top:3px;gap:2px}
+.wave span{width:3px;min-width:2px;background:var(--track-color,#d9b65c);box-shadow:0 0 4px color-mix(in srgb,var(--track-color,#d9b65c) 45%,transparent)}
+.clip audio{height:15px;max-width:100%}
+.track:nth-child(6n+1){--track-color:#e05248}
+.track:nth-child(6n+2){--track-color:#26c99a}
+.track:nth-child(6n+3){--track-color:#26b9d4}
+.track:nth-child(6n+4){--track-color:#e4b63e}
+.track:nth-child(6n+5){--track-color:#b34be0}
+.track:nth-child(6n+6){--track-color:#d66a32}
+.timeline:after{content:"";position:sticky;display:block;pointer-events:none;z-index:3;top:29px;left:calc(150px + 42vw);height:0;border-left:1px solid #f5e5bc;box-shadow:0 0 5px #e8c77a}
+.transport{order:5;flex:0 0 auto;min-height:56px;padding:5px 7px;display:grid;grid-template-columns:auto minmax(50px,1fr) auto;gap:7px;border-radius:7px;background:#101010;box-shadow:none}
+.transport>div:first-child{gap:5px!important}
+#play,#stop,#record{height:36px;min-width:38px;padding:5px 8px;font-size:10px;border-radius:5px}
+#record{min-width:74px}
+.transport>div:nth-child(2){min-width:40px!important;gap:4px!important}
+.transport>div:nth-child(2) .small{font-size:7px}
+.meter{height:9px;min-width:30px}
+#meterDb{font-size:8px}
+.transport #clock{min-width:75px;padding:5px 6px;font-size:14px!important;border-radius:5px}
+.wrap>p.small{order:6;flex:0 0 auto;margin:0;padding:1px 3px;font-size:7px;color:#6f685d}
+.modal{z-index:20}
+@media(min-width:700px){
+ .wrap{height:calc(100dvh - 58px);padding:10px 12px;gap:7px}
+ .track,.ruler,#tracks{width:100%;min-width:100%}
+ .track{grid-template-columns:210px minmax(600px,1fr)!important}
+ .trackInfo{width:210px;min-width:210px;padding:10px}
+ .lane{width:auto;min-width:600px}
+ .ruler{grid-template-columns:210px repeat(7,minmax(120px,1fr))}
+ .ruler:before{width:210px}
+}
+@media(max-width:420px){
+ header .sub{display:none}
+ .toolbar label{max-width:100px}
+ .toolbar input[type=file]{max-width:62px}
+ .track,.ruler,#tracks{width:990px;min-width:990px}
+ .track{grid-template-columns:145px 845px!important}
+ .trackInfo{width:145px;min-width:145px}
+ .ruler{grid-template-columns:145px repeat(7,120px)}
+ .ruler:before{width:145px}
+ .lane{width:845px;min-width:845px}
+ .workspace-label>span{display:none}
+}
+
 </style></head>
 <body>
 <header><div><b>KING LICH STUDIO</b><div class="sub">Твій звук — твої правила · DIGITAL AUDIO WORKSTATION</div></div><div class="sub" id="saveState">LOCAL SESSION · ГОТОВО</div></header>
