@@ -1133,7 +1133,7 @@ function stopRecording(){if(recorder&&recorder.state==='recording'){recorder.sto
 async function play(){
  if(playing){
   playOffset+=Math.max(0,ctx.currentTime-playStarted);
-  playSources.forEach(src=>{try{src.stop()}catch{}});playSources=[];playing=false;
+  playSources.forEach(src=>{try{src.stop()}catch{}});playSources=[];livePlaybackNodes.clear();playing=false;
   if(metroTimer){clearInterval(metroTimer);metroTimer=0}
   $('play').textContent='▶';updatePlayhead();say('Пауза. Позиция сохранена: '+fmt(playOffset));return;
  }
@@ -1150,14 +1150,16 @@ async function play(){
   const remaining=Math.max(0,sourceDuration-skip),when=anchor+Math.max(0,startAt-playOffset);
   if(remaining<=.01)continue;
   const src=ctx.createBufferSource();src.buffer=buf;
-  const clipGain=ctx.createGain();scheduleClipFade(clipGain.gain,item,sourceDuration,skip,when);
+  const clipGain=ctx.createGain();scheduleClipFade(clipGain.gain,{...item,gainDb:0},sourceDuration,skip,when);
+  const clipLevel=ctx.createGain();clipLevel.gain.setValueAtTime(Math.pow(10,(Number(item.gainDb)||0)/20),when);
   const gain=ctx.createGain();
   scheduleAutomation(gain.gain,item.automation?.volume,item.volume??1,startAt,sourceDuration,playOffset,anchor);
   const pan=ctx.createStereoPanner?ctx.createStereoPanner():null;
   if(pan)scheduleAutomation(pan.pan,item.automation?.pan,item.pan??0,startAt,sourceDuration,playOffset,anchor);
-  src.connect(clipGain);clipGain.connect(gain);
-  const out=pan||masterGain;connectTrackFx(gain,item.fx||{},out);
+  const runtimeFx=new Map();src.connect(clipGain);clipGain.connect(clipLevel);clipLevel.connect(gain);
+  const out=pan||masterGain;connectTrackFx(gain,item.fx||{},out,runtimeFx);
   if(pan)pan.connect(masterGain);
+  livePlaybackNodes.set(item.__trackIndex+':'+item.__clipIndex,{clipLevel,trackGain:gain,pan,fx:runtimeFx});
   src.start(when,trim+skip,remaining);playSources.push(src);
  }
  $('play').textContent='Ⅱ';if($('metronome').checked)startMetronome();updatePlayhead();say(ready.length?'Воспроизведение проекта':'В проекте пока нет аудиоклипов.');
