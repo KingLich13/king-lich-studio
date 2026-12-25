@@ -641,6 +641,16 @@ header .sub{font-size:7px}
 .master-effect-picker button{min-width:0;white-space:normal;min-height:40px;border:1px solid var(--fx-color,#b58b43)!important;color:var(--fx-color,#e8c775)!important;background:#17130e!important;font-size:11px!important;font-weight:700}
 @media(max-width:650px){#drawerContent.effect-editor{max-height:58dvh!important}.master-effect-picker{grid-template-columns:repeat(2,minmax(0,1fr))}#drawerContent.effect-editor .effect-controls{grid-template-columns:minmax(0,1fr)!important}}
 
+
+/* Direct clip fade handles and live envelope preview */
+.clip{overflow:visible}
+.clip .clip-fade-visual{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;overflow:visible}
+.clip .fade-fill-in,.clip .fade-fill-out{fill:#f4d58b;opacity:.16}
+.clip .fade-line-in,.clip .fade-line-out{fill:none;stroke:#ffe4a0;stroke-width:1.6;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 2px #e4b75d)}
+.clip .fade-handle{position:absolute;top:-7px;z-index:8;width:20px;height:20px;padding:0;border-radius:50%;border:1px solid #ffe4a0;background:#3a2a12;color:#ffe6a5;font-size:10px;line-height:18px;touch-action:none;box-shadow:0 0 7px #000b}
+.clip .fade-in-handle{left:-8px}.clip .fade-out-handle{left:calc(100% - 12px)}
+.clip .fade-readout{position:absolute;z-index:9;left:50%;top:-23px;transform:translateX(-50%);white-space:nowrap;padding:2px 5px;border-radius:4px;background:#1b160e;color:#ffe6a5;border:1px solid #72572c;font-size:9px;pointer-events:none}
+
 </style></head>
 <body>
 <header><div><b>KING LICH STUDIO</b><div class="sub">Твій звук — твої правила · DIGITAL AUDIO WORKSTATION</div></div><div class="header-tools"><div class="sub" id="saveState">LOCAL SESSION · ГОТОВО</div><button id="clipActionsBtn" class="icon-tool plus-tool" aria-label="Функции и операции" title="Функции и операции">＋</button><button id="studioSettingsBtn" class="icon-tool" aria-label="Настройки студии" title="Настройки студии">⚙</button></div></header>
@@ -946,6 +956,25 @@ function render(){
    const wave=document.createElement('div');wave.className='wave';const peaks=cl.peaks||[],stride=Math.max(1,Math.ceil(peaks.length/220));for(let pi=0;pi<peaks.length;pi+=stride){let peak=0;for(let pj=pi;pj<Math.min(peaks.length,pi+stride);pj++)peak=Math.max(peak,Number(peaks[pj])||0);const b=document.createElement('span');b.style.height=Math.max(2,peak*24)+'px';wave.append(b)}el.append(wave);
    const volume=document.createElement('input');volume.type='range';volume.className='clip-volume';volume.min='-24';volume.max='12';volume.step='.5';volume.value=String(Number(cl.gainDb)||0);volume.title='Громкость клипа (dB)';let volumeHistory=false;volume.onpointerdown=()=>{if(!volumeHistory){pushHistory();volumeHistory=true}};volume.oninput=()=>{cl.gainDb=Number(volume.value);const node=livePlaybackNodes.get(i+':'+j);if(node?.clipLevel&&ctx)node.clipLevel.gain.setTargetAtTime(Math.pow(10,cl.gainDb/20),ctx.currentTime,.015)};volume.onchange=()=>{persist();volumeHistory=false};el.append(volume);
    ['left','right'].forEach(side=>{const h=document.createElement('i');h.className='clip-handle '+side;h.title=side==='left'?'Обрезать начало':'Обрезать конец';el.append(h)});
+   cl.fadeIn=Number(cl.fadeIn)||0;cl.fadeOut=Number(cl.fadeOut)||0;
+   const fadeSvg=document.createElementNS('http://www.w3.org/2000/svg','svg');fadeSvg.setAttribute('class','clip-fade-visual');fadeSvg.setAttribute('viewBox','0 0 100 78');fadeSvg.setAttribute('preserveAspectRatio','none');
+   const fadeInFill=document.createElementNS('http://www.w3.org/2000/svg','path'),fadeOutFill=document.createElementNS('http://www.w3.org/2000/svg','path'),fadeInLine=document.createElementNS('http://www.w3.org/2000/svg','path'),fadeOutLine=document.createElementNS('http://www.w3.org/2000/svg','path');
+   fadeInFill.setAttribute('class','fade-fill-in');fadeOutFill.setAttribute('class','fade-fill-out');fadeInLine.setAttribute('class','fade-line-in');fadeOutLine.setAttribute('class','fade-line-out');fadeSvg.append(fadeInFill,fadeOutFill,fadeInLine,fadeOutLine);el.append(fadeSvg);
+   const fadeInHandle=document.createElement('button');fadeInHandle.type='button';fadeInHandle.className='fade-handle fade-in-handle';fadeInHandle.title='Потяни вправо — Fade In';fadeInHandle.textContent='◢';
+   const fadeOutHandle=document.createElement('button');fadeOutHandle.type='button';fadeOutHandle.className='fade-handle fade-out-handle';fadeOutHandle.title='Потяни влево — Fade Out';fadeOutHandle.textContent='◣';
+   const fadeReadout=document.createElement('div');fadeReadout.className='fade-readout';el.append(fadeInHandle,fadeOutHandle,fadeReadout);
+   const clipWidth=()=>Math.max(24,cl.duration*8*zoom);
+   const drawFade=()=>{const w=clipWidth(),fi=Math.max(0,Math.min(cl.duration,cl.fadeIn||0)),fo=Math.max(0,Math.min(cl.duration,cl.fadeOut||0)),x1=fi/cl.duration*100,x2=(cl.duration-fo)/cl.duration*100;
+    fadeInFill.setAttribute('d',fi>0?'M 0 78 L '+x1+' 0 L '+x1+' 78 Z':'');fadeInLine.setAttribute('d',fi>0?'M 0 78 L '+x1+' 0':'');
+    fadeOutFill.setAttribute('d',fo>0?'M '+x2+' 0 L 100 78 L 100 0 Z':'');fadeOutLine.setAttribute('d',fo>0?'M '+x2+' 0 L 100 78':'');
+    fadeInHandle.style.left=Math.max(0,Math.min(w-16,fi*8*zoom-8))+'px';fadeOutHandle.style.left=Math.max(0,Math.min(w-16,w-fo*8*zoom-8))+'px';
+    fadeReadout.textContent='IN '+fi.toFixed(2)+'с  ·  OUT '+fo.toFixed(2)+'с';fadeReadout.style.display=fi||fo?'block':'none';
+   };drawFade();
+   const bindFade=(handle,key)=>{handle.addEventListener('pointerdown',e=>{if(cl.recording)return;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();handle.setPointerCapture(e.pointerId);pushHistory();const startX=e.clientX,start=Number(cl[key])||0;let changed=false;
+    const move=ev=>{ev.preventDefault();const delta=(ev.clientX-startX)/(8*zoom),v=Math.max(0,Math.min(Math.max(.0,Number(cl.duration)||0),start+(key==='fadeIn'?delta:-delta)));cl[key]=Math.round(v*100)/100;changed=true;drawFade();};
+    const done=()=>{handle.removeEventListener('pointermove',move);handle.removeEventListener('pointerup',done);handle.removeEventListener('pointercancel',done);if(changed){persist();say((key==='fadeIn'?'Fade In':'Fade Out')+': '+cl[key].toFixed(2)+' сек.')}};
+    handle.addEventListener('pointermove',move);handle.addEventListener('pointerup',done);handle.addEventListener('pointercancel',done);
+   })};bindFade(fadeInHandle,'fadeIn');bindFade(fadeOutHandle,'fadeOut');
    el.addEventListener('pointerdown',e=>{if(cl.recording||e.target.tagName==='AUDIO'||e.target.classList.contains('clip-volume'))return;if(e.button!==undefined&&e.button!==0)return;const side=e.target.classList.contains('clip-handle')?e.target.classList.contains('left')?'left':'right':'move';const x=e.clientX,orig=cl.offset||0,dur=cl.duration,trim=cl.trimStart||0;pushHistory();el.setPointerCapture(e.pointerId);el.classList.add('selected');const move=ev=>{ev.preventDefault();const delta=(ev.clientX-x)/(8*zoom);if(side==='move'){cl.offset=Math.max(0,orig+delta);el.style.left='calc('+(cl.offset*8)+'px * var(--zoom,1))'}else if(side==='right'){cl.duration=Math.max(.2,dur+delta);el.style.width='max(calc(24px * var(--zoom,1)),calc('+(cl.duration*8)+'px * var(--zoom,1)))'}else{const shift=Math.max(-trim,Math.min(dur-.2,delta));cl.trimStart=trim+shift;cl.offset=Math.max(0,orig+shift);cl.duration=Math.max(.2,dur-shift);el.style.left='calc('+(cl.offset*8)+'px * var(--zoom,1))';el.style.width='max(calc(24px * var(--zoom,1)),calc('+(cl.duration*8)+'px * var(--zoom,1)))'}};const up=()=>{el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',up);el.removeEventListener('pointercancel',up);el.classList.remove('selected');updateTimelineExtent();persist()};el.addEventListener('pointermove',move);el.addEventListener('pointerup',up,{once:true});el.addEventListener('pointercancel',up,{once:true})});
    lane.append(el)
   });
