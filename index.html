@@ -870,11 +870,12 @@ function showClipActionMenu(trackIndex,clipIndex){
    if(action==='split')splitClipAtPlayhead(ti,ci);
    else if(action==='duplicate')duplicateClip(ti,ci);
    else if(action==='delete')deleteClip(ti,ci);
+   else if(action==='noise')cleanClipNoise(ti,ci);
   });
   document.body.append(modal);
  }
  modal.dataset.track=String(trackIndex);modal.dataset.clip=String(clipIndex);
- modal.innerHTML='<div class="sheet" style="width:min(360px,100%);padding:18px;display:grid;gap:9px"><h3 style="margin:0 0 4px;font-size:15px;letter-spacing:1px">ДЕЙСТВИЯ С КЛИПОМ</h3><div style="font-size:11px;color:#aaa;margin-bottom:3px">Выбери действие для: '+String(clip.name||'Клип').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</div><button type="button" data-action="split" style="width:100%;padding:12px;text-align:left">✂ Разрезать по курсору</button><button type="button" data-action="duplicate" style="width:100%;padding:12px;text-align:left">⧉ Дублировать клип</button><button type="button" data-action="delete" class="danger" style="width:100%;padding:12px;text-align:left">⌫ Удалить клип</button><button type="button" data-action="cancel" style="width:100%;padding:10px;text-align:center">Отмена</button></div>';
+ modal.innerHTML='<div class="sheet" style="width:min(360px,100%);padding:18px;display:grid;gap:9px"><h3 style="margin:0 0 4px;font-size:15px;letter-spacing:1px">ДЕЙСТВИЯ С КЛИПОМ</h3><div style="font-size:11px;color:#aaa;margin-bottom:3px">Выбери действие для: '+String(clip.name||'Клип').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</div><button type="button" data-action="split" style="width:100%;padding:12px;text-align:left">✂ Разрезать по курсору</button><button type="button" data-action="duplicate" style="width:100%;padding:12px;text-align:left">⧉ Дублировать клип</button><button type="button" data-action="noise" style="width:100%;padding:12px;text-align:left;border-color:#6d8a50;color:#c8e6a0">✦ Устранить шумы · AI-free</button><button type="button" data-action="delete" class="danger" style="width:100%;padding:12px;text-align:left">⌫ Удалить клип</button><button type="button" data-action="cancel" style="width:100%;padding:10px;text-align:center">Отмена</button></div>';
  modal.classList.add('open');
 }
 function updateTimelineExtent(){
@@ -912,7 +913,12 @@ function render(){
   row.append(info);
   const lane=document.createElement('div');lane.className='lane';lane.dataset.track=i;
   t.clips.forEach((cl,j)=>{
-   const el=document.createElement('div');el.className='clip';el.dataset.track=i;el.dataset.clip=j;el.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();showClipActionMenu(i,j)};el.style.left='calc('+((cl.offset||0)*8)+'px * var(--zoom,1))';el.style.width='max(calc(24px * var(--zoom,1)),calc('+(cl.duration*8)+'px * var(--zoom,1)))';
+   const el=document.createElement('div');el.className='clip';el.dataset.track=i;el.dataset.clip=j;el.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();showClipActionMenu(i,j)};
+   let holdTimer=0,holdStart=null,holdOpened=false;
+   el.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'&&e.pointerType!=='pen')return;if(e.target.closest('input,audio,.clip-handle'))return;holdOpened=false;holdStart={x:e.clientX,y:e.clientY};clearTimeout(holdTimer);holdTimer=setTimeout(()=>{holdOpened=true;showClipActionMenu(i,j)},550)});
+   el.addEventListener('pointermove',e=>{if(holdStart&&Math.hypot(e.clientX-holdStart.x,e.clientY-holdStart.y)>12){clearTimeout(holdTimer);holdStart=null}});
+   ['pointerup','pointercancel','pointerleave'].forEach(type=>el.addEventListener(type,()=>{clearTimeout(holdTimer);holdStart=null}));
+   el.addEventListener('click',e=>{if(holdOpened){e.preventDefault();e.stopImmediatePropagation();holdOpened=false}},true);el.style.left='calc('+((cl.offset||0)*8)+'px * var(--zoom,1))';el.style.width='max(calc(24px * var(--zoom,1)),calc('+(cl.duration*8)+'px * var(--zoom,1)))';
    const title=document.createElement('div');title.textContent=cl.name;el.append(title);el.addEventListener('click',e=>{if(e.target.closest('audio,.clip-volume,.clip-handle'))return;if(mergeMode&&mergeFirst){if(mergeFirst.track===i&&mergeFirst.clip===j){say('Выбери другой клип этой же дорожки.');return}const first=mergeFirst,second={track:i,clip:j};mergeMode=false;mergeFirst=null;mergeClips(first,second);return}selectedClip={track:i,clip:j};selectedClips=[{track:i,clip:j}];document.querySelectorAll('.clip.selected').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');say('Выбран клип: '+cl.name)});
    const wave=document.createElement('div');wave.className='wave';const peaks=cl.peaks||[],stride=Math.max(1,Math.ceil(peaks.length/96));for(let pi=0;pi<peaks.length;pi+=stride){let peak=0;for(let pj=pi;pj<Math.min(peaks.length,pi+stride);pj++)peak=Math.max(peak,Number(peaks[pj])||0);const b=document.createElement('span');b.style.height=Math.max(2,peak*24)+'px';wave.append(b)}el.append(wave);
    const volume=document.createElement('input');volume.type='range';volume.className='clip-volume';volume.min='-24';volume.max='12';volume.step='.5';volume.value=String(Number(cl.gainDb)||0);volume.title='Громкость клипа (dB)';let volumeHistory=false;volume.onpointerdown=()=>{if(!volumeHistory){pushHistory();volumeHistory=true}};volume.oninput=()=>{cl.gainDb=Number(volume.value);const node=livePlaybackNodes.get(i+':'+j);if(node?.clipLevel&&ctx)node.clipLevel.gain.setTargetAtTime(Math.pow(10,cl.gainDb/20),ctx.currentTime,.015)};volume.onchange=()=>{persist();volumeHistory=false};el.append(volume);
@@ -1003,30 +1009,60 @@ function batchCopySelected(){
  selectedClips.forEach(x=>document.querySelector('.clip[data-track="'+x.track+'"][data-clip="'+x.clip+'"]')?.classList.add('selected'));
  updateSelectionActions();persist();say('Скопировано клипов: '+newSelection.length+' · копии размещены после исходного материала.');
 }
-async function cleanSelectedClips(){
- if(!selectedClips.length)return;
- const refs=selectedClips.map(x=>({...x,clip:project.tracks[x.track]?.clips[x.clip]})).filter(x=>x.clip?.data);
- if(!refs.length){say('В выделении нет аудиоданных для очистки.');return}
- if(!confirm('Автоматически обработать шумы в '+refs.length+' клипах? Исходные версии можно вернуть через «Отменить».'))return;
- say('Автоочистка шумов…');const processed=[];
+async function cleanClipNoise(trackIndex,clipIndex){
+ const track=project.tracks[trackIndex],clip=track?.clips?.[clipIndex];
+ if(!clip?.data){say('В этом клипе нет исходной аудиозаписи.');return}
+ const button=document.querySelector('#clipContextMenu [data-action="noise"]');if(button)button.disabled=true;
+ say('Анализирую шумовой профиль и очищаю клип…');
  try{
-  for(const ref of refs){
-   const raw=Uint8Array.from(atob(ref.clip.data),c=>c.charCodeAt(0)),buf=await (await audioContext()).decodeAudioData(raw.buffer.slice(0));
-   const rate=buf.sampleRate,channels=buf.numberOfChannels,win=Math.max(64,Math.floor(rate*.01)),frames=Math.ceil(buf.length/win),rms=new Float32Array(frames);
-   for(let w=0;w<frames;w++){let sum=0,count=0;for(let ch=0;ch<channels;ch++){const d=buf.getChannelData(ch);for(let n=w*win;n<Math.min(buf.length,(w+1)*win);n++){sum+=d[n]*d[n];count++}}rms[w]=Math.sqrt(sum/Math.max(1,count))}
-   const sorted=Array.from(rms).sort((a,b)=>a-b),floor=sorted[Math.floor((sorted.length-1)*.2)]||0,threshold=Math.max(.0025,floor*2.4),clean=new AudioBuffer({length:buf.length,numberOfChannels:channels,sampleRate:rate});
-   for(let ch=0;ch<channels;ch++){const src=buf.getChannelData(ch),dst=clean.getChannelData(ch);let gain=1;for(let n=0;n<buf.length;n++){const target=rms[Math.min(frames-1,Math.floor(n/win))]<threshold?.16:1;const coeff=target<gain?.002:.00035;gain+=(target-gain)*coeff;dst[n]=src[n]*gain}}
-   const off=new OfflineAudioContext(channels,clean.length,rate),source=off.createBufferSource(),hp=off.createBiquadFilter(),comp=off.createDynamicsCompressor();
-   source.buffer=clean;hp.type='highpass';hp.frequency.value=75;hp.Q.value=.707;comp.threshold.value=-30;comp.ratio.value=1.5;comp.attack.value=.01;comp.release.value=.12;
-   source.connect(hp);hp.connect(comp);comp.connect(off.destination);source.start();
-   const rendered=await off.startRendering(),data=await blobToBase64(new Blob([audioBufferToWav(rendered,'24')],{type:'audio/wav'}));
-   processed.push({ref,data});
+  const raw=Uint8Array.from(atob(clip.data),c=>c.charCodeAt(0));
+  const source=await (await audioContext()).decodeAudioData(raw.buffer.slice(0));
+  const channels=source.numberOfChannels,length=source.length,rate=source.sampleRate;
+  const size=2048,hop=512,frames=Math.ceil((length-size)/hop)+1;
+  if(length<size/2)throw new Error('Клип слишком короткий для анализа шумового профиля.');
+  const fft=(re,im,inverse=false)=>{
+   const n=re.length;
+   for(let i=1,j=0;i<n;i++){let bit=n>>1;for(;j&bit;bit>>=1)j^=bit;j^=bit;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
+   for(let len=2;len<=n;len<<=1){const ang=2*Math.PI/len*(inverse?1:-1),wr0=Math.cos(ang),wi0=Math.sin(ang);for(let i=0;i<n;i+=len){let wr=1,wi=0;for(let j=0;j<len/2;j++){const u=i+j,v=i+j+len/2,tr=re[v]*wr-im[v]*wi,ti=re[v]*wi+im[v]*wr;re[v]=re[u]-tr;im[v]=im[u]-ti;re[u]+=tr;im[u]+=ti;const nw=wr*wr0-wi*wi0;wi=wr*wi0+wi*wr0;wr=nw}}}
+   if(inverse)for(let i=0;i<n;i++){re[i]/=n;im[i]/=n}
+  };
+  const win=new Float32Array(size);for(let i=0;i<size;i++)win[i]=.5-.5*Math.cos(2*Math.PI*i/(size-1));
+  const cleaned=[];
+  for(let ch=0;ch<channels;ch++){
+   const input=source.getChannelData(ch),spec=[],energies=[];
+   for(let f=0;f<frames;f++){const re=new Float64Array(size),im=new Float64Array(size);let e=0;for(let n=0;n<size;n++){const x=input[f*hop+n]||0;re[n]=x*win[n];e+=x*x}fft(re,im);const mag=new Float32Array(size/2+1);for(let k=0;k<mag.length;k++)mag[k]=Math.hypot(re[k],im[k]);spec.push({re,im,mag});energies.push(e/size)}
+   const sorted=[...energies].sort((a,b)=>a-b),quietCut=sorted[Math.floor((frames-1)*.22)]||0;
+   const noise=new Float32Array(size/2+1);
+   let count=0;for(let f=0;f<frames;f++)if(energies[f]<=quietCut*1.35+1e-12){for(let k=0;k<noise.length;k++)noise[k]+=spec[f].mag[k];count++}
+   for(let k=0;k<noise.length;k++)noise[k]/=Math.max(1,count);
+   const out=new Float32Array(length),norm=new Float32Array(length);
+   for(let f=0;f<frames;f++){
+    const {re,im,mag}=spec[f];
+    for(let k=0;k<noise.length;k++){const floor=mag[k]-noise[k]*1.45;const target=Math.max(mag[k]*.10,floor);const gain=mag[k]>1e-9?target/mag[k]:0;re[k]*=gain;im[k]*=gain;if(k>0&&k<size/2){re[size-k]=re[k];im[size-k]=-im[k]}}
+    fft(re,im,true);
+    for(let n=0;n<size;n++){const p=f*hop+n;if(p<length){out[p]+=re[n]*win[n];norm[p]+=win[n]*win[n]}}
+   }
+   for(let n=0;n<length;n++)out[n]=norm[n]>1e-7?out[n]/norm[n]:input[n];
+   cleaned.push(out);
   }
-  pushHistory();processed.forEach(({ref,data})=>{ref.clip.data=data;ref.clip.type='audio/wav';ref.clip.name=(ref.clip.name||'Клип')+' · cleaned'});
-  render();selectedClips=refs.map(x=>({track:x.track,clip:x.clip}));selectedClip=selectedClips[0]||null;
-  selectedClips.forEach(x=>document.querySelector('.clip[data-track="'+x.track+'"][data-clip="'+x.clip+'"]')?.classList.add('selected'));
-  updateSelectionActions();await persist();say('Шумы обработаны: мягкий авто-гейт + срез низкого гула. Это базовая очистка, не студийный спектральный denoise.');
- }catch(e){say('Ошибка автоочистки: '+e.message)}
+  const result=new AudioBuffer({length,numberOfChannels:channels,sampleRate:rate});
+  for(let ch=0;ch<channels;ch++)result.copyToChannel(cleaned[ch],ch);
+  const data=await blobToBase64(new Blob([audioBufferToWav(result,'24')],{type:'audio/wav'}));
+  pushHistory();clip.data=data;clip.type='audio/wav';clip.name=(clip.name||'Клип').replace(/ · шумы удалены$/,'')+' · шумы удалены';
+  clip.peaks=makeWavePeaks(result.getChannelData(0));
+  render();selectedClip={track:trackIndex,clip:clipIndex};selectedClips=[{track:trackIndex,clip:clipIndex}];
+  document.querySelector('.clip[data-track="'+trackIndex+'"][data-clip="'+clipIndex+'"]')?.classList.add('selected');
+  updateSelectionActions();await persist();
+  say('Готово: шумовой профиль вычтен из спектра. Оригинал можно вернуть кнопкой «Отменить».');
+ }catch(e){say('Не удалось очистить клип: '+e.message)}
+ finally{if(button)button.disabled=false}
+}
+async function cleanSelectedClips(){
+ if(!selectedClips.length){say('Сначала выбери клип.');return}
+ const refs=selectedClips.map(x=>({...x})).filter(x=>project.tracks[x.track]?.clips[x.clip]?.data);
+ if(!refs.length){say('В выделении нет аудиоданных для очистки.');return}
+ if(!confirm('Устранить шумы в '+refs.length+' выбранных клипах? Исходник можно вернуть через «Отменить».'))return;
+ for(const ref of refs)await cleanClipNoise(ref.track,ref.clip);
 }
 async function mergeSelectedByTrack(){
  if(!selectedClips.length)return;
