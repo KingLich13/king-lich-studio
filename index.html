@@ -712,7 +712,7 @@ function drawEffectEditor(track,container,scope='track'){
   const def=EFFECT_DEFS[effect.type],card=document.createElement('section');card.className='effect-module';card.style.setProperty('--fx-color',def.color);
   const head=document.createElement('div');head.className='effect-module-head';
   const title=document.createElement('strong');title.textContent=def.name;
-  const enabled=document.createElement('label');enabled.className='effect-enabled';const toggle=document.createElement('input');toggle.type='checkbox';toggle.checked=effect.enabled;toggle.onchange=()=>{pushHistory();effect.enabled=toggle.checked;if(scope==='master')rebuildMasterChain();refreshPlaybackGraph();persist();say(def.name+' '+(effect.enabled?'включён':'обойдён'))};enabled.append(toggle,document.createTextNode(' ON'));
+  const enabled=document.createElement('label');enabled.className='effect-enabled';const toggle=document.createElement('input');toggle.type='checkbox';toggle.checked=effect.enabled;toggle.onchange=()=>{pushHistory();effect.enabled=toggle.checked;if(scope==='master'){rebuildMasterChain();updateMasterFinalStatus()}refreshPlaybackGraph();persist();say(def.name+' '+(effect.enabled?'включён':'обойдён'))};enabled.append(toggle,document.createTextNode(' ON'));
   const up=document.createElement('button');up.textContent='↑';up.disabled=index===0;up.onclick=()=>{pushHistory();[effects[index-1],effects[index]]=[effects[index],effects[index-1]];if(scope==='master')rebuildMasterChain();refreshPlaybackGraph();persist();drawEffectEditor(track,container,scope)};
   const down=document.createElement('button');down.textContent='↓';down.disabled=index===effects.length-1;down.onclick=()=>{pushHistory();[effects[index+1],effects[index]]=[effects[index],effects[index+1]];if(scope==='master')rebuildMasterChain();refreshPlaybackGraph();persist();drawEffectEditor(track,container,scope)};
   const remove=document.createElement('button');remove.textContent='×';remove.className='danger';remove.onclick=()=>{if(!confirm('Удалить '+def.name+' из цепочки?'))return;pushHistory();effects.splice(index,1);if(scope==='master')rebuildMasterChain();refreshPlaybackGraph();persist();drawEffectEditor(track,container,scope);say('Модуль удалён.')};
@@ -727,7 +727,7 @@ function drawEffectEditor(track,container,scope='track'){
    const range=document.createElement('input');range.type='range';range.min=min;range.max=max;range.step=step;range.value=value;
    const numeric=document.createElement('input');numeric.type='number';numeric.min=min;numeric.max=max;numeric.step=step;numeric.value=value;
    const suffix=document.createElement('small');suffix.textContent=unit;
-   let changed=false;const apply=raw=>{const v=Math.max(min,Math.min(max,Number(raw)));if(!Number.isFinite(v))return;if(!changed){pushHistory();changed=true}effect.params[key]=v;numeric.value=String(v);range.value=String(v);if(scope==='master'){rebuildMasterChain();refreshPlaybackGraph()}else updateLiveEffect(project.tracks.indexOf(track),effect)};
+   let changed=false;const apply=raw=>{const v=Math.max(min,Math.min(max,Number(raw)));if(!Number.isFinite(v))return;if(!changed){pushHistory();changed=true}effect.params[key]=v;numeric.value=String(v);range.value=String(v);if(scope==='master'){rebuildMasterChain();refreshPlaybackGraph();updateMasterFinalStatus()}else updateLiveEffect(project.tracks.indexOf(track),effect)};
    range.oninput=()=>apply(range.value);
    range.onchange=()=>{if(changed){persist();changed=false}say(def.name+' · '+label+': '+range.value+' '+unit)};
    numeric.onchange=()=>{apply(numeric.value);persist();changed=false;say(def.name+' · '+label+' обновлён')};
@@ -735,6 +735,7 @@ function drawEffectEditor(track,container,scope='track'){
   });
   card.append(controls);list.append(card);
  });
+ if(scope==='master')updateMasterFinalStatus();
 }
 
 function openDrawer(mode,trackIndex=activeTrack){
@@ -1305,9 +1306,11 @@ async function exportMixdown(){
  }catch(e){say('Ошибка экспорта WAV: '+e.message)}
 }
 function masterSignature(){
+ project.tracks.forEach(t=>ensureTrackEffects(t));
  return JSON.stringify({tracks:project.tracks,beat:project.beat,masterEffects:ensureMasterEffects(),bpm:$('bpm')?.value||95,meter:$('meter')?.value||'4/4',key:$('projectKey')?.value||'C',masterVolume:$('masterVolume')?.value||1});
 }
 let masteredMp3Blob=null;
+function updateMasterFinalStatus(){const state=$('masterFinalState');if(!state)return;state.textContent=project.masterFinalizedSignature===masterSignature()?'✓ Финальная версия готова. Нажми «Сохранить», чтобы скачать MP3.':'Есть изменения после мастеринга. MP3 заблокирован — заверши мастеринг заново.'}
 async function encodeMp3(buffer){
  if(typeof lamejs==='undefined'||!lamejs.Mp3Encoder)throw new Error('MP3-кодировщик не загрузился. Обнови страницу и попробуй снова.');
  const encoder=new lamejs.Mp3Encoder(2,buffer.sampleRate,320),left=buffer.getChannelData(0),right=buffer.numberOfChannels>1?buffer.getChannelData(1):left;
