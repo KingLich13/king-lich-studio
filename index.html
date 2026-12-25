@@ -1258,7 +1258,7 @@ async function doCountIn(){if(!$('countIn').checked||countInRunning)return;count
 
 function blobToBase64(blob){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=()=>rej(r.error);r.readAsDataURL(blob)})}
 function cleanupMic(){if(raf)cancelAnimationFrame(raf);raf=0;if(source){try{source.disconnect()}catch{}}if(stream)stream.getTracks().forEach(t=>t.stop());source=null;stream=null;analyser=null;$('meterBar').style.width='0';$('meterDb').textContent='— dB';$('record').textContent='● Запись'}
-function stopRecording(){if(recorder&&recorder.state==='recording'){recorder.stop();say('Обрабатываю аудиозапись…')}}
+function stopRecording(){if(recorder&&recorder.state==='recording'){stop();recorder.stop();say('Запись и воспроизведение остановлены. Обрабатываю аудиозапись…')}}
 async function play(){
  if(playing){
   playOffset+=Math.max(0,ctx.currentTime-playStarted);
