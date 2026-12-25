@@ -605,9 +605,13 @@ function connectEffectChain(audioCtx,input,effects,destination,bpm){
    for(let stage=0;stage<stages;stage++){const f=audioCtx.createBiquadFilter();f.type='highpass';f.frequency.value=Math.max(20,Math.min(20000,Number(p.cutoff)||80));f.Q.value=.707;current.connect(f);current=f}
   }else if(effect.type==='eqlow'||effect.type==='eqhigh'){
    const f=audioCtx.createBiquadFilter();f.type='peaking';f.frequency.value=Math.max(20,Math.min(20000,Number(p.freq)||1000));f.gain.value=Math.max(-24,Math.min(24,Number(p.gain)||0));f.Q.value=Math.max(.1,Math.min(12,Number(p.q)||1));current.connect(f);current=f;
-  }else if(effect.type==='comp'||effect.type==='gate'){
-   const c=audioCtx.createDynamicsCompressor();c.threshold.value=Number(p.threshold??-18);c.ratio.value=effect.type==='gate'?Math.max(10,Math.min(20,20)):Math.max(1,Math.min(20,Number(p.ratio)||3.5));c.attack.value=Math.max(.001,Number(p.attack??20)/1000);c.release.value=Math.max(.01,Number(p.release??150)/1000);c.knee.value=effect.type==='gate'?0:12;current.connect(c);current=c;
-   if(effect.type==='comp'&&Number(p.makeup)>0){const g=audioCtx.createGain();g.gain.value=Math.pow(10,Math.min(24,Number(p.makeup))/20);current.connect(g);current=g}
+  }else if(effect.type==='gate'){
+   const gate=audioCtx.createScriptProcessor(1024,2,2),threshold=Math.pow(10,(Number(p.threshold??-45))/20),attack=Math.max(.001,Number(p.attack??5)/1000),release=Math.max(.01,Number(p.release??150)/1000);let envelope=1;
+   gate.onaudioprocess=e=>{const input=e.inputBuffer,output=e.outputBuffer,channels=input.numberOfChannels,length=input.length;let sum=0,count=0;for(let ch=0;ch<channels;ch++){const data=input.getChannelData(ch);for(let i=0;i<length;i+=4){sum+=data[i]*data[i];count++}}const rms=Math.sqrt(sum/Math.max(1,count)),target=rms<threshold?0:1;for(let i=0;i<length;i++){const tau=target>envelope?attack:release,coef=1-Math.exp(-1/(tau*audioCtx.sampleRate));envelope+=(target-envelope)*coef;for(let ch=0;ch<output.numberOfChannels;ch++){const src=input.getChannelData(Math.min(ch,channels-1)),dst=output.getChannelData(ch);dst[i]=(src[i]||0)*envelope}}};
+   current.connect(gate);current=gate;
+  }else if(effect.type==='comp'){
+   const c=audioCtx.createDynamicsCompressor();c.threshold.value=Number(p.threshold??-18);c.ratio.value=Math.max(1,Math.min(20,Number(p.ratio)||3.5));c.attack.value=Math.max(.001,Number(p.attack??20)/1000);c.release.value=Math.max(.01,Number(p.release??150)/1000);c.knee.value=12;current.connect(c);current=c;
+   if(Number(p.makeup)>0){const g=audioCtx.createGain();g.gain.value=Math.pow(10,Math.min(24,Number(p.makeup))/20);current.connect(g);current=g}
   }else if(effect.type==='delay'){
    const mix=Math.max(0,Math.min(1,Number(p.mix)||0)),time=Math.max(.001,Math.min(1.5,(Number(p.time)||315)/1000)),feedback=Math.max(0,Math.min(.9,(Number(p.feedback)||0)/100));
    if(mix>0){const sum=audioCtx.createGain(),dry=audioCtx.createGain(),wet=audioCtx.createGain(),delay=audioCtx.createDelay(1.6),fb=audioCtx.createGain();dry.gain.value=1-mix;wet.gain.value=mix;delay.delayTime.value=time;fb.gain.value=feedback;current.connect(dry);current.connect(delay);delay.connect(fb);fb.connect(delay);delay.connect(wet);dry.connect(sum);wet.connect(sum);current=sum}
