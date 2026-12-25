@@ -661,9 +661,8 @@ header .sub{font-size:7px}
 #tracks>.playhead{z-index:5!important;pointer-events:none!important}
 #tracks>.track{position:relative!important;z-index:auto!important}
 #tracks .trackInfo{position:sticky!important;left:0!important;z-index:30!important;isolation:isolate!important;background:#17130f!important;box-shadow:5px 0 12px #000b,1px 0 0 #70552b!important}
-#tracks .track-name-row{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:3px!important;width:100%!important;min-width:0!important}
-#tracks .track-name-row>strong{flex:1 1 auto!important;min-width:0!important;max-width:none!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
-#tracks .track-menu-open{flex:0 0 23px!important;width:23px!important;height:22px!important;min-width:23px!important;padding:0!important;margin:0!important;display:grid!important;place-items:center!important;border:1px solid #806331!important;border-radius:5px!important;background:#2a2115!important;color:#f2d58b!important;font-size:17px!important;line-height:1!important;z-index:2}
+#tracks .track-name-row{display:block!important;width:100%!important;min-width:0!important}
+#tracks .track-name-row>strong{display:block!important;width:100%!important;min-width:0!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
 .track-action-popover{position:fixed;z-index:1000;display:flex;flex-direction:column;gap:5px;min-width:174px;padding:7px;background:linear-gradient(155deg,#211a12,#100e0c);border:1px solid #92703a;border-radius:10px;box-shadow:0 12px 36px #000d}
 .track-action-popover button{width:100%;min-height:36px;text-align:left;padding:8px 10px!important;border-radius:6px;background:#19150f;border:1px solid #49391f;color:#ead7a7;font-size:11px!important}
 .track-action-popover button.danger{background:#281619;border-color:#713943;color:#f0b2b5}
@@ -671,6 +670,10 @@ header .sub{font-size:7px}
 .master-tools .import-audio-btn{display:inline-flex!important;align-items:center;justify-content:center;flex:0 1 190px!important;min-width:130px!important;min-height:24px!important;padding:4px 10px!important;border:1px solid #72572a!important;border-radius:5px!important;background:linear-gradient(180deg,#292116,#15110c)!important;color:#e9c878!important;font-size:8px!important;font-weight:800!important;letter-spacing:.7px!important;white-space:nowrap!important;cursor:pointer}
 .master-tools .import-audio-btn input{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important}
 @media(max-width:650px){.master-tools .import-audio-btn{min-width:125px!important;flex:0 1 165px!important}.master-tools #masteringBtn{min-width:140px!important;flex:0 1 175px!important}}
+
+/* Keep the track menu in the M/S row and inherit the exact M/S button styling. */
+#tracks .track-toggles{display:flex!important;align-items:center!important;gap:3px!important;flex-wrap:nowrap!important}
+#tracks .track-toggles .track-menu-open{appearance:none!important;-webkit-appearance:none!important;}
 </style></head>
 <body>
 <header><div><b>KING LICH STUDIO</b><div class="sub">Твій звук — твої правила · DIGITAL AUDIO WORKSTATION</div></div><div class="header-tools"><div class="sub" id="saveState">LOCAL SESSION · ГОТОВО</div><button id="clipActionsBtn" class="icon-tool plus-tool" aria-label="Функции и операции" title="Функции и операции">＋</button><button id="studioSettingsBtn" class="icon-tool" aria-label="Настройки студии" title="Настройки студии">⚙</button></div></header>
@@ -1620,9 +1623,3 @@ window.addEventListener('pagehide',()=>{try{if(typeof persist==='function')persi
 load();$('transportBpm').textContent=($('bpm').value||95)+' BPM';if(!navigator.mediaDevices?.getUserMedia){say('Этот браузер не поддерживает запись микрофона. Открой сайт по HTTPS в современном браузере.')}
 })();
 </script></body></html>
-
-/* Put the track actions menu beside Mute/Solo controls */
-#tracks .track-toggles{display:flex!important;align-items:center!important;gap:4px!important;flex-wrap:nowrap!important}
-#tracks .track-toggles .track-menu-open{flex:0 0 24px!important;width:24px!important;height:23px!important;min-width:24px!important;margin:0!important;padding:0!important;display:grid!important;place-items:center!important;border:1px solid #806331!important;border-radius:5px!important;background:#2a2115!important;color:#f2d58b!important;font-size:17px!important;line-height:1!important}
-#tracks .track-name-row{display:block!important;width:100%!important;min-width:0!important}
-#tracks .track-name-row>strong{display:block!important;width:100%!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
