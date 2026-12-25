@@ -496,6 +496,16 @@ header .sub{font-size:7px}
 #tracks .trackInfo strong{margin:0 0 2px!important;font-size:10px}
 #tracks .trackInfo .small{font-size:8px;line-height:1.1}
 #tracks .track-toggles{margin:2px 0!important;gap:3px}
+#tracks .track-toggles .track-fx-button{color:#e4c47e!important;border-color:#80612e!important;background:linear-gradient(180deg,#352817,#19130c)!important;font-weight:800!important;min-width:27px!important}
+.my-effect-presets{border:1px solid #594326;border-radius:9px;padding:9px;margin:8px 0;background:#100d09}
+.my-presets-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.my-presets-head strong{color:#e7c77e;font-size:11px;letter-spacing:.8px}
+.my-presets-head button,.my-preset-row button{font-size:10px;padding:6px 8px}
+.my-presets-list{display:grid;gap:6px}
+.my-preset-row{display:flex;align-items:center;gap:7px;padding:7px;border:1px solid #3e3323;border-radius:7px;background:#17120c}
+.my-preset-row>div{display:grid;gap:2px;min-width:0;flex:1}
+.my-preset-row strong{font-size:11px;color:#f1dfb7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.my-preset-row small{font-size:9px;color:#aa9a79}
 #tracks .track-toggles button{padding:3px 6px!important;min-width:23px;font-size:8px!important}
 #tracks .track-mix{gap:3px!important;margin:2px 0!important}
 #tracks .track-mix label{font-size:7px!important;gap:3px}
@@ -791,6 +801,25 @@ function updateLiveEffect(ti,effect){if(!ctx||!playing)return;const p=effect.par
  if(n.type==='reverb'){const m=Math.max(0,Math.min(1,(Number(p.mix)||0)/100));set(n.dry.gain,1-m);set(n.wet.gain,m);n.conv.buffer=createReverbImpulse(ctx,Number(p.size)||.65,Number(p.decay)||1.8)}
 })}
 function refreshPlaybackGraph(){if(!playing||!ctx)return;const position=playOffset+Math.max(0,ctx.currentTime-playStarted);playSources.forEach(src=>{try{src.stop()}catch{}});playSources=[];livePlaybackNodes.clear();playing=false;playOffset=position;play().catch(e=>say('Не удалось обновить звук в реальном времени: '+e.message))}
+const EFFECT_PRESETS_KEY='kls-effect-presets-v1';
+function readEffectPresets(){try{const x=JSON.parse(localStorage.getItem(EFFECT_PRESETS_KEY)||'[]');return Array.isArray(x)?x.filter(p=>p&&p.name&&Array.isArray(p.effects)):[]}catch{return []}}
+function writeEffectPresets(list){try{localStorage.setItem(EFFECT_PRESETS_KEY,JSON.stringify(list));return true}catch(e){say('Не удалось сохранить пресет: память браузера переполнена.');return false}}
+function drawMyEffectPresets(track,container){
+ const box=document.createElement('section');box.className='my-effect-presets';
+ const head=document.createElement('div');head.className='my-presets-head';
+ const title=document.createElement('strong');title.textContent='МОИ ПРЕСЕТЫ';
+ const save=document.createElement('button');save.type='button';save.textContent='＋ Сохранить текущую цепочку';
+ save.onclick=()=>{const effects=ensureTrackEffects(track);if(!effects.length){say('Сначала добавь хотя бы один эффект.');return}const name=prompt('Название пресета эффектов:','Мой звук');if(!name||!name.trim())return;const presets=readEffectPresets();presets.unshift({id:uid(),name:name.trim().slice(0,48),created:Date.now(),effects:JSON.parse(JSON.stringify(effects))});if(writeEffectPresets(presets)){drawEffectEditor(track,container);say('Пресет «'+name.trim()+'» сохранён и будет доступен в других проектах на этом устройстве.')}};
+ head.append(title,save);box.append(head);
+ const list=document.createElement('div');list.className='my-presets-list';
+ const presets=readEffectPresets();
+ if(!presets.length){const empty=document.createElement('p');empty.className='small';empty.textContent='Пока нет сохранённых пресетов. Сохрани собранную цепочку — она появится здесь во всех проектах этого браузера.';list.append(empty)}
+ presets.forEach(preset=>{const row=document.createElement('div');row.className='my-preset-row';const info=document.createElement('div');const name=document.createElement('strong');name.textContent=preset.name;const detail=document.createElement('small');detail.textContent=preset.effects.length+' эффект(ов)';info.append(name,detail);
+ const apply=document.createElement('button');apply.type='button';apply.textContent='Применить';apply.onclick=()=>{pushHistory();track.effects=JSON.parse(JSON.stringify(preset.effects)).map(e=>({...e,id:uid(),params:{...(e.params||{})}}));ensureTrackEffects(track);persist();refreshPlaybackGraph();drawEffectEditor(track,container);say('Пресет «'+preset.name+'» применён к дорожке «'+track.name+'».')};
+ const remove=document.createElement('button');remove.type='button';remove.className='danger';remove.textContent='×';remove.title='Удалить пресет';remove.onclick=()=>{if(!confirm('Удалить пресет «'+preset.name+'»?'))return;writeEffectPresets(readEffectPresets().filter(x=>x.id!==preset.id));drawEffectEditor(track,container);say('Пресет удалён.')};
+ row.append(info,apply,remove);list.append(row)});
+ box.append(list);return box;
+}
 function drawEffectEditor(track,container,scope='track'){
  container.classList.add('effect-editor');container.innerHTML='';
  const effects=scope==='master'?ensureMasterEffects():ensureTrackEffects(track);
@@ -799,7 +828,7 @@ function drawEffectEditor(track,container,scope='track'){
  const hint=document.createElement('p');hint.className='small';hint.textContent=scope==='master'?'Модули ниже обрабатывают общий сигнал всех дорожек и бита. Нажми на модуль — его настройки появятся сразу.':'Эффекты применяются к выбранной дорожке.';addRow.append(hint);
  if(scope==='master'){const picker=document.createElement('div');picker.className='master-effect-picker';available.forEach(type=>{const b=document.createElement('button');b.type='button';b.textContent=EFFECT_DEFS[type].name;b.style.setProperty('--fx-color',EFFECT_DEFS[type].color);b.onclick=()=>{pushHistory();effects.push(effectDefaults(type));rebuildMasterChain();persist();drawEffectEditor(track,container,scope);updateMasterFinalStatus();say(EFFECT_DEFS[type].name+' добавлен. Настройки открыты.')};picker.append(b)});addRow.append(picker)}
  else{const choose=document.createElement('select');choose.innerHTML='<option value="">＋ Добавить эффект…</option>'+available.map(k=>'<option value="'+k+'">'+EFFECT_DEFS[k].name+'</option>').join('');choose.onchange=()=>{if(!choose.value)return;pushHistory();effects.push(effectDefaults(choose.value));persist();drawEffectEditor(track,container,scope)};addRow.append(choose)}
- container.append(addRow);const list=document.createElement('div');list.className='effect-chain-list';container.append(list);
+ container.append(addRow);if(scope==='track'&&track)container.append(drawMyEffectPresets(track,container));const list=document.createElement('div');list.className='effect-chain-list';container.append(list);
  if(!effects.length){const empty=document.createElement('p');empty.className='small';empty.textContent=scope==='master'?'Мастер-цепочка пуста. Выбери EQ LOW, EQ HIGH, COMPRESSOR или MASTER LIMITER выше.':'Цепочка эффектов пока пуста.';list.append(empty)}
  effects.forEach((effect,index)=>{const def=EFFECT_DEFS[effect.type];if(!def)return;const card=document.createElement('section');card.className='effect-module';card.dataset.effect=effect.type;card.style.setProperty('--fx-color',def.color);
  const head=document.createElement('div');head.className='effect-module-head';const title=document.createElement('strong');title.textContent=def.name;
@@ -1020,11 +1049,10 @@ function render(){
    info.addEventListener('click',e=>{if(e.target.closest('button,input,select,label,audio'))return;if(activeTrack!==i){activeTrack=i;render();say('Рабочая дорожка: '+t.name+'. Запись пойдёт сюда.')}});
   const meta=document.createElement('span');meta.className='small';meta.textContent=t.type+' · '+t.clips.length+' clip';info.append(meta);
   const toggles=document.createElement('div');toggles.className='track-toggles';
-  [['M',t.mute,'mute'],['S',t.solo,'solo']].forEach(([label,on,key])=>{const b=document.createElement('button');b.textContent=label;b.className=on?'active':'';b.onclick=()=>{pushHistory();t[key]=!t[key];render();refreshPlaybackGraph();persist()};toggles.append(b)});const menu=document.createElement('button');menu.type='button';menu.className='track-menu-open';menu.textContent='⋯';menu.setAttribute('aria-label','Меню дорожки');menu.title='Действия с дорожкой';menu.onclick=e=>{e.stopPropagation();openTrackMenu(i,menu)};toggles.append(menu);info.append(toggles);
+  [['M',t.mute,'mute'],['S',t.solo,'solo']].forEach(([label,on,key])=>{const b=document.createElement('button');b.textContent=label;b.className=on?'active':'';b.onclick=()=>{pushHistory();t[key]=!t[key];render();refreshPlaybackGraph();persist()};toggles.append(b)});const fxButton=document.createElement('button');fxButton.type='button';fxButton.className='track-fx-button';fxButton.textContent='FX';fxButton.title='Эффекты и мои пресеты';fxButton.setAttribute('aria-label','Эффекты и мои пресеты');fxButton.onclick=e=>{e.stopPropagation();openDrawer('effects',i)};toggles.append(fxButton);const menu=document.createElement('button');menu.type='button';menu.className='track-menu-open';menu.textContent='⋯';menu.setAttribute('aria-label','Меню дорожки');menu.title='Действия с дорожкой';menu.onclick=e=>{e.stopPropagation();openTrackMenu(i,menu)};toggles.append(menu);info.append(toggles);
   const mix=document.createElement('div');mix.className='track-mix';
   [['VOL',0,1.5,.01,t.volume,'volume'],['PAN',-1,1,.01,t.pan,'pan']].forEach(([label,min,max,step,val,key])=>{const l=document.createElement('label');l.textContent=label;const inp=document.createElement('input');inp.type='range';inp.min=min;inp.max=max;inp.step=step;inp.value=val;inp.oninput=()=>{t[key]=Number(inp.value);livePlaybackNodes.forEach((n,k)=>{if(k.startsWith(i+':')){const p=key==='volume'?n.trackGain?.gain:n.pan?.pan;if(p)p.setTargetAtTime(Number(inp.value),ctx.currentTime,.015)}})};inp.onchange=()=>{persist()};l.append(inp);mix.append(l)});info.append(mix);
   const tools=document.createElement('div');tools.className='track-tools';
-  const fx=document.createElement('button');fx.className='fx-open';fx.textContent='FX';fx.onclick=()=>openDrawer('effects',i);tools.append(fx);
   const auto=document.createElement('button');auto.className='fx-open';auto.textContent='AUTO';auto.onclick=()=>openDrawer('automation',i);tools.append(auto);
   const mon=document.createElement('button');mon.className='monitor-toggle';mon.textContent=t.monitor?'MON ✓':'MON';mon.onclick=()=>{t.monitor=!t.monitor;render();persist();say('Мониторинг входа '+(t.monitor?'включён':'выключен'))};tools.append(mon);
   info.append(tools);
