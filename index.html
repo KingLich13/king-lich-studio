@@ -1052,8 +1052,8 @@ async function autoCalibrateLatency(){
   results.sort((a,b)=>a-b);const measured=Math.round(results[Math.floor(results.length/2)]);
   const value=Math.max(0,Math.min(500,measured));
   $('latencyCompensation').value=String(value);project.latencyCompensationMs=value;
-  const device=$('micSelect').value||'default',profileKey='kls-latency-'+device+'-'+ctx.sampleRate;
-  const profile={inputDevice:device,sampleRate:ctx.sampleRate,measuredMs:value,updated:Date.now(),method:'speaker-microphone-loopback'};
+  const device=$('micSelect').value||'default',outputDevice='default',baseLatency=Number(ctx.baseLatency)||0,outputLatency=Number(ctx.outputLatency)||0,profileKey='kls-latency-'+device+'-'+outputDevice+'-'+ctx.sampleRate+'-'+Math.round(baseLatency*1000)+'-'+Math.round(outputLatency*1000);
+  const profile={inputDevice:device,outputDevice,sampleRate:ctx.sampleRate,baseLatency,outputLatency,measuredMs:value,updated:Date.now(),method:'speaker-microphone-loopback'};
   try{localStorage.setItem(profileKey,JSON.stringify(profile))}catch{}
   project.latencyProfileKey=profileKey;project.latencyProfile=profile;await persist();
   status.textContent='Измерено: '+value+' мс · медиана трёх тестов. Профиль сохранён для этого микрофона и частоты дискретизации.';
