@@ -630,6 +630,7 @@ header .sub{font-size:7px}
 <div class="modal" id="studioSettingsModal"><div class="sheet studio-settings-sheet"><div class="modal-title-row"><h3>⚙ НАСТРОЙКИ СТУДИИ</h3><button id="closeStudioSettings">✕</button></div><div class="settings-grid"><label>Темп (BPM)<input id="bpm" type="number" min="40" max="240" value="95"></label><label>Размер такта<select id="meter"><option>4/4</option><option>3/4</option><option>6/8</option><option>5/4</option></select></label><label>Тональность<select id="projectKey"><option>C</option><option>C#</option><option>D</option><option>D#</option><option>E</option><option>F</option><option>F#</option><option>G</option><option>G#</option><option>A</option><option>A#</option><option>B</option></select></label><label>Микрофон<select id="micSelect"><option value="">Сначала разрешить доступ</option></select></label></div><div class="settings-row"><label><input id="metronome" type="checkbox"> Метроном</label><label><input id="countIn" type="checkbox"> Отсчёт перед записью</label></div><div class="settings-row"><button id="refreshMic">Обновить аудиоустройства</button><label>Мониторинг <input id="monitor" type="checkbox"></label></div><div class="settings-grid"><label>Компенсация задержки (мс)<input id="latencyCompensation" type="number" min="0" max="500" step="1" value="0"></label><div class="latency-calibration"><button id="autoCalibrateLatency" type="button">⏱ Автокалибровка</button><span id="latencyCalibrationStatus" class="small">Автоматически измерить задержку через тестовый сигнал и выбранный микрофон.</span><p class="small">Для теста включи звук через динамики, не через наушники: микрофон должен услышать тестовые импульсы. После измерения можно вручную уточнить значение.</p></div></div><div class="modal-actions"><button id="closeStudioSettingsDone">Готово</button></div></div></div><div class="modal" id="clipActionsModal"><div class="sheet clip-actions-sheet"><div class="modal-title-row"><h3>＋ ОПЕРАЦИИ</h3><button id="closeClipActions">✕</button></div><div class="clip-action-grid"><button id="splitClipBtn">Разрезать</button><button id="duplicateClipBtn">Дубль</button><button id="deleteClipBtn">Удалить клип</button><button id="fadeClipBtn">FADE</button><button id="clipGainBtn">CLIP GAIN</button><button id="mergeClipBtn">СКЛЕИТЬ</button><button id="openFx">Effects</button><button id="openPitch">AutoPitch</button><button id="openCleaner">Voice Cleaner</button><button id="openMix">Mix View</button></div><p class="small">Выбери клип на таймлайне, затем нужную операцию.</p></div></div><div class="bottom-drawer" id="fxDrawer"><div class="drawer-head"><strong id="drawerTitle">TRACK PROCESSING</strong><button id="closeDrawer">Закрыть</button></div><div class="drawer-grid" id="drawerContent"></div><div class="drawer-actions" id="drawerActions"></div></div>
 <div class="modal" id="trackModal"><div class="sheet track-settings-sheet"><h3>⚙ Настройки дорожки</h3><label>Название дорожки<input id="trackNameInput" maxlength="48"></label><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="saveTrackSettings">Сохранить</button><button id="deleteTrackSettings" class="danger">Удалить дорожку</button><button id="closeTrackSettings" class="danger">Закрыть</button></div></div></div>
 <div class="modal" id="libraryModal"><div class="sheet" style="max-height:82dvh;overflow:auto"><h3>Библиотека проектов</h3><div id="projectLibraryList"></div><button id="closeLibrary">Закрыть</button></div></div><div class="modal" id="modal"><div class="sheet"><h3>Новый проект</h3><input id="projectName" placeholder="Название проекта" style="width:100%;padding:12px;background:#090909;border:1px solid #555;color:white;border-radius:8px"><button id="createProject">Создать проект</button><button id="cancelModal" class="danger">Отмена</button></div></div>
+<script src="./lame.min.js"></script>
 <script>
 (()=>{
 'use strict';
@@ -778,7 +779,9 @@ function openDrawer(mode,trackIndex=activeTrack){
  }else if(mode==='effects'&&t){
   drawEffectEditor(t,c);
  }else if(mode==='master'){
-  const hint=document.createElement('p');hint.className='small';hint.textContent='Финальная обработка общей суммы всех дорожек. Цепочка сохраняется отдельно от эффектов дорожек и применяется к живому прослушиванию и WAV-экспорту.';c.append(hint);drawEffectEditor(null,c,'master');
+  const hint=document.createElement('p');hint.className='small';hint.textContent='Финальная обработка всего микса. После настройки нажми «ЗАВЕРШИТЬ МАСТЕРИНГ»: студия обработает микс и подготовит MP3. Скачать его можно только кнопкой «Сохранить» и только пока проект не менялся.';c.append(hint);drawEffectEditor(null,c,'master');
+  const state=document.createElement('p');state.className='small';state.id='masterFinalState';state.textContent=project.masterFinalizedSignature===masterSignature()?'✓ Финальная версия готова. Нажми «Сохранить», чтобы скачать MP3.':'Мастеринг ещё не завершён для текущей версии проекта.';c.append(state);
+  const finish=document.createElement('button');finish.className='primary';finish.id='finishMastering';finish.textContent='♛ ЗАВЕРШИТЬ МАСТЕРИНГ · ПОДГОТОВИТЬ MP3';finish.onclick=finalizeMastering;c.append(finish);
  }else{
   const fields=mode==='master'?[['Master Volume','range',$('masterVolume').value],['Limiter','checkbox',true],['Auto Gain','checkbox',false],['Mastering intensity','range',50]]:mode==='pitch'?[['Key / Scale','select',project.key||'C'],['Correction strength','range',50]]:mode==='cleaner'?[['Noise reduction','range',40],['Room echo reduction','range',30],['Voice clarity','range',50]]:[['Track volume','range',t?.volume??1],['Pan','range',t?.pan??0]];
   fields.forEach(([label,type,val])=>{const l=document.createElement('label');l.textContent=label;const i=document.createElement(type==='select'?'select':'input');if(type==='select'){['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'].forEach(v=>{const o=document.createElement('option');o.textContent=v;i.append(o)});i.value=val}else{i.type=type;i.min=type==='range'?-1:0;i.max=type==='range'?1:1;i.step='.01';i.checked=!!val;if(type==='range')i.value=val}i.onchange=()=>{if(mode==='master'&&label==='Master Volume'){$('masterVolume').value=i.value;if(ctx&&masterGain)masterGain.gain.value=Number(i.value)} };l.append(i);c.append(l)});
@@ -1256,46 +1259,107 @@ async function play(){
 
 function connectOfflineFx(audioCtx,input,fx,destination,bpm){connectEffectChain(audioCtx,input,Array.isArray(fx)?fx:[],destination,bpm)}
 
+async function renderFinalMix(){
+ const anySolo=project.tracks.some(t=>t.solo),items=[];
+ if(project.beat)items.push({data:project.beat.data,type:project.beat.type,offset:0,volume:1,pan:0,mute:false,fx:[]});
+ project.tracks.forEach(t=>t.clips.forEach(c=>items.push({...c,volume:t.volume??1,pan:t.pan??0,fx:ensureTrackEffects(t),mute:t.mute||(anySolo&&!t.solo)})));
+ const decoded=[];let length=1;
+ for(const it of items){
+  if(it.mute||!it.data)continue;
+  const raw=Uint8Array.from(atob(it.data),c=>c.charCodeAt(0));
+  const buf=await (await audioContext()).decodeAudioData(raw.buffer.slice(0));
+  const trim=Math.max(0,it.trimStart||0),duration=Math.max(.01,Math.min(it.duration??buf.duration,buf.duration-trim));
+  decoded.push({it,buf,trim,duration});
+  const fx=Array.isArray(it.fx)?it.fx:[];
+  length=Math.max(length,(it.offset||0)+duration+(fx.some(e=>e.enabled&&(e.type==='delay'||e.type==='reverb'))?2:0));
+ }
+ if(!decoded.length)throw new Error('Нет аудио для финального экспорта.');
+ const rate=44100,off=new OfflineAudioContext(2,Math.ceil(length*rate),rate);
+ const master=off.createGain();master.gain.value=Number($('masterVolume').value||1);
+ const masterInput=off.createGain();
+ const limiter=off.createDynamicsCompressor();limiter.threshold.value=-1.5;limiter.knee.value=2;limiter.ratio.value=12;limiter.attack.value=.003;limiter.release.value=.12;
+ master.connect(limiter);limiter.connect(off.destination);
+ const bpm=Math.max(40,Number($('bpm').value)||95);
+ connectOfflineFx(off,masterInput,ensureMasterEffects(),master,bpm);
+ decoded.forEach(({it,buf,trim,duration})=>{
+  const src=off.createBufferSource();src.buffer=buf;
+  const clipGain=off.createGain();scheduleClipFade(clipGain.gain,it,duration,0,Math.max(0,it.offset||0));
+  const gain=off.createGain();
+  scheduleAutomation(gain.gain,it.automation?.volume,it.volume??1,Math.max(0,it.offset||0),duration,0,0);
+  const pan=off.createStereoPanner?off.createStereoPanner():null;
+  if(pan)scheduleAutomation(pan.pan,it.automation?.pan,it.pan??0,Math.max(0,it.offset||0),duration,0,0);
+  src.connect(clipGain);clipGain.connect(gain);
+  if(pan){pan.pan.value=it.pan??0;connectOfflineFx(off,gain,it.fx||[],pan,bpm);pan.connect(masterInput)}
+  else connectOfflineFx(off,gain,it.fx||[],masterInput,bpm);
+  src.start(Math.max(0,it.offset||0),trim,duration);
+ });
+ return await off.startRendering();
+}
 async function exportMixdown(){
  try{
-  say('Подготавливаю обработанный миксдаун…');
-  const anySolo=project.tracks.some(t=>t.solo),items=[];
-  if(project.beat)items.push({data:project.beat.data,type:project.beat.type,offset:0,volume:1,pan:0,mute:false,fx:{}});
-  project.tracks.forEach(t=>t.clips.forEach(c=>items.push({...c,volume:t.volume??1,pan:t.pan??0,fx:ensureTrackEffects(t),mute:t.mute||(anySolo&&!t.solo)})));
-  const decoded=[];let length=1;
-  for(const it of items){
-   if(it.mute||!it.data)continue;
-   const raw=Uint8Array.from(atob(it.data),c=>c.charCodeAt(0));
-   const buf=await (await audioContext()).decodeAudioData(raw.buffer.slice(0));
-   const trim=Math.max(0,it.trimStart||0),duration=Math.max(.01,Math.min(it.duration??buf.duration,buf.duration-trim));
-   decoded.push({it,buf,trim,duration});
-   length=Math.max(length,(it.offset||0)+duration+(((it.fx||[]).some(e=>e.enabled&&(e.type==='delay'||e.type==='reverb')))?2:0));
-  }
-  if(!decoded.length){say('Нет аудио для экспорта.');return}
-  const rate=44100,off=new OfflineAudioContext(2,Math.ceil(length*rate),rate);
-  const master=off.createGain();master.gain.value=Number($('masterVolume').value||1);
-  const masterInput=off.createGain();
-  const limiter=off.createDynamicsCompressor();limiter.threshold.value=-1.5;limiter.knee.value=2;limiter.ratio.value=12;limiter.attack.value=.003;limiter.release.value=.12;
-  master.connect(limiter);limiter.connect(off.destination);
-  const bpm=Math.max(40,Number($('bpm').value)||95);connectOfflineFx(off,masterInput,ensureMasterEffects(),master,bpm);
-  decoded.forEach(({it,buf,trim,duration})=>{
-   const src=off.createBufferSource();src.buffer=buf;
-   const clipGain=off.createGain();scheduleClipFade(clipGain.gain,it,duration,0,Math.max(0,it.offset||0));
-   const gain=off.createGain();
-   scheduleAutomation(gain.gain,it.automation?.volume,it.volume??1,Math.max(0,it.offset||0),duration,0,0);
-   const pan=off.createStereoPanner?off.createStereoPanner():null;
-   if(pan)scheduleAutomation(pan.pan,it.automation?.pan,it.pan??0,Math.max(0,it.offset||0),duration,0,0);
-   src.connect(clipGain);clipGain.connect(gain);
-   if(pan){pan.pan.value=it.pan??0;connectOfflineFx(off,gain,it.fx||{},pan,bpm);pan.connect(masterInput)}
-   else connectOfflineFx(off,gain,it.fx||{},masterInput,bpm);
-   src.start(Math.max(0,it.offset||0),trim,duration);
-  });
-  const rendered=await off.startRendering(),wav=audioBufferToWav(rendered,$('wavFormat')?.value||'16');
+  say('Подготавливаю обработанный WAV…');
+  const rendered=await renderFinalMix(),wav=audioBufferToWav(rendered,$('wavFormat')?.value||'16');
   const url=URL.createObjectURL(new Blob([wav],{type:'audio/wav'})),a=document.createElement('a');
   a.href=url;a.download=(project.name||'KING-LICH-MIX').replace(/[^a-z0-9а-я_-]/gi,'_')+'.wav';a.click();
-  setTimeout(()=>URL.revokeObjectURL(url),3000);say('WAV экспортирован: эффекты дорожек + финальная мастер-цепочка + защитный лимитер.');
- }catch(e){say('Ошибка экспорта микса: '+e.message)}
+  setTimeout(()=>URL.revokeObjectURL(url),3000);say('WAV экспортирован с обработкой дорожек и финальной мастер-цепочкой.');
+ }catch(e){say('Ошибка экспорта WAV: '+e.message)}
 }
+function masterSignature(){
+ return JSON.stringify({tracks:project.tracks,beat:project.beat,masterEffects:ensureMasterEffects(),bpm:$('bpm')?.value||95,meter:$('meter')?.value||'4/4',key:$('projectKey')?.value||'C',masterVolume:$('masterVolume')?.value||1});
+}
+let masteredMp3Blob=null;
+async function encodeMp3(buffer){
+ if(typeof lamejs==='undefined'||!lamejs.Mp3Encoder)throw new Error('MP3-кодировщик не загрузился. Обнови страницу и попробуй снова.');
+ const encoder=new lamejs.Mp3Encoder(2,buffer.sampleRate,320),left=buffer.getChannelData(0),right=buffer.numberOfChannels>1?buffer.getChannelData(1):left;
+ const chunkSize=1152,parts=[];
+ for(let offset=0;offset<buffer.length;offset+=chunkSize){
+  const end=Math.min(buffer.length,offset+chunkSize),l=new Int16Array(end-offset),r=new Int16Array(end-offset);
+  for(let i=offset,j=0;i<end;i++,j++){l[j]=Math.max(-1,Math.min(1,left[i]))*32767;r[j]=Math.max(-1,Math.min(1,right[i]))*32767}
+  const encoded=encoder.encodeBuffer(l,r);if(encoded.length)parts.push(encoded);
+ }
+ const tail=encoder.flush();if(tail.length)parts.push(tail);
+ return new Blob(parts,{type:'audio/mpeg'});
+}
+function downloadMasteredMp3(){
+ if(!masteredMp3Blob)throw new Error('Финальный MP3 ещё не подготовлен.');
+ const url=URL.createObjectURL(masteredMp3Blob),a=document.createElement('a');
+ a.href=url;a.download=(project.name||'KING-LICH-MASTER').replace(/[^a-z0-9а-я_-]/gi,'_')+'.mp3';a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),10000);
+}
+async function finalizeMastering(){
+ const btn=$('finishMastering');if(btn)btn.disabled=true;
+ const signature=masterSignature();
+ try{
+  say('Финальный мастеринг: рендер и MP3 320 kbps…');
+  const rendered=await renderFinalMix();
+  if(signature!==masterSignature())throw new Error('Проект изменился во время обработки. Повтори финальный мастеринг.');
+  const mp3=await encodeMp3(rendered);
+  if(signature!==masterSignature())throw new Error('Настройки проекта изменились. Финализируй мастеринг ещё раз.');
+  masteredMp3Blob=mp3;project.masterFinalizedSignature=signature;project.masterFinalizedAt=Date.now();
+  await persist();
+  const state=$('masterFinalState');if(state)state.textContent='✓ Финальный мастеринг готов. MP3 320 kbps подготовлен. Нажми «Сохранить», чтобы скачать.';
+  say('Финальный мастеринг завершён. Теперь нажми «Сохранить» — скачается готовый MP3.');
+ }catch(e){say('Не удалось завершить мастеринг: '+e.message)}
+ finally{if(btn)btn.disabled=false}
+}
+async function saveProjectAndDownload(){
+ await persist();
+ if(project.masterFinalizedSignature!==masterSignature()){
+  masteredMp3Blob=null;
+  say('Проект сохранён. MP3 пока закрыт: сначала заверши финальный мастеринг текущей версии.');
+  openDrawer('master');return;
+ }
+ try{
+  if(!masteredMp3Blob){
+   say('Восстанавливаю финальный MP3 из сохранённого мастеринга…');
+   const rendered=await renderFinalMix();
+   if(project.masterFinalizedSignature!==masterSignature())throw new Error('Проект изменился. Повтори финальный мастеринг.');
+   masteredMp3Blob=await encodeMp3(rendered);
+  }
+  downloadMasteredMp3();say('Проект сохранён. Готовый финальный MP3 320 kbps скачан.');
+ }catch(e){say('Проект сохранён, но MP3 не скачан: '+e.message)}
+}
+
 function audioBufferToWav(buffer,format='16'){
  const channels=buffer.numberOfChannels,length=buffer.length,float=format==='32f',bits=float?32:Number(format),bytesPerSample=bits/8,bytes=length*channels*bytesPerSample;
  const ab=new ArrayBuffer(44+bytes),v=new DataView(ab);let p=0;
@@ -1334,7 +1398,7 @@ $('tracks').addEventListener('contextmenu',e=>{if(e.target.closest('.clip')){e.p
 $('timeline').addEventListener('contextmenu',e=>{if(e.target.closest('.ruler')){e.preventDefault();const r=$('timeline').querySelector('.ruler');const mode=r.dataset.mode==='time'?'bars':'time';r.dataset.mode=mode;updateTimelineExtent();}});
 
 $('record').onclick=()=>recorder&&recorder.state==='recording'?stopRecording():startRecording();
-$('play').onclick=play;$('stop').onclick=()=>{stop();stopRecording()};$('refreshMic').onclick=refreshMic;$('addTrack').onclick=()=>addTrack();$('saveProject').onclick=persist;
+$('play').onclick=play;$('stop').onclick=()=>{stop();stopRecording()};$('refreshMic').onclick=refreshMic;$('addTrack').onclick=()=>addTrack();$('saveProject').onclick=saveProjectAndDownload;
 $('beatFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const data=await blobToBase64(f);const decoded=await (await audioContext()).decodeAudioData(await f.arrayBuffer());cacheAudioBuffer(data,decoded);const track={id:uid(),name:'BEAT · '+f.name,type:'Beat',clips:[{name:f.name,type:f.type||'audio/*',data,duration:decoded.duration,offset:0,trimStart:0,peaks:makeWavePeaks(decoded.getChannelData(0)),gainDb:0,fadeIn:0,fadeOut:0}],volume:1,pan:0,mute:false,solo:false,monitor:false,fx:{},automation:{volume:[],pan:[]}};pushHistory();project.tracks.push(track);activeTrack=project.tracks.length-1;render();await persist();say('Бит добавлен как полноценная аудиодорожка. Его клип можно редактировать как вокал.')}catch(err){say('Не удалось загрузить аудиофайл: '+err.message)}finally{e.target.value=''}};
 $('newProject').onclick=()=>$('modal').classList.add('open');$('cancelModal').onclick=()=>$('modal').classList.remove('open');$('createProject').onclick=async()=>{await persist();project={id:uid(),name:$('projectName').value||'Новый проект',tracks:[],masterEffects:[],beat:null,lyrics:'',created:Date.now(),updated:Date.now(),bpm:Number($('bpm').value)||95,meter:$('meter').value||'4/4',key:$('projectKey').value||'C',latencyCompensationMs:0};if(masterBus)rebuildMasterChain();$('lyricsText').value='';ensureTrack();render();await persist();$('modal').classList.remove('open');say('Создан новый проект.')};
 $('exportProject').onclick=()=>{const a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(project)],{type:'application/json'}));a.href=u;a.download=(project.name||'KLS-project').replace(/[^a-z0-9а-я_-]/gi,'_')+'.json';a.click();URL.revokeObjectURL(u)};
