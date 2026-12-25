@@ -601,9 +601,10 @@ function connectEffectChain(audioCtx,input,effects,destination,bpm){
   if(!effect.enabled)continue;
   const p=effect.params||{};
   if(effect.type==='hpf'){
-   const f=audioCtx.createBiquadFilter();f.type='highpass';f.frequency.value=Math.max(20,Math.min(20000,Number(p.cutoff)||80));f.Q.value=.707;current.connect(f);current=f;
+   const stages=Math.max(1,Math.min(4,Math.round((Number(p.slope)||18)/6)));
+   for(let stage=0;stage<stages;stage++){const f=audioCtx.createBiquadFilter();f.type='highpass';f.frequency.value=Math.max(20,Math.min(20000,Number(p.cutoff)||80));f.Q.value=.707;current.connect(f);current=f}
   }else if(effect.type==='eqlow'||effect.type==='eqhigh'){
-   const f=audioCtx.createBiquadFilter();f.type=effect.type==='eqlow'?'lowshelf':'highshelf';f.frequency.value=Math.max(20,Math.min(20000,Number(p.freq)||1000));f.gain.value=Math.max(-24,Math.min(24,Number(p.gain)||0));f.Q.value=Math.max(.1,Math.min(12,Number(p.q)||1));current.connect(f);current=f;
+   const f=audioCtx.createBiquadFilter();f.type='peaking';f.frequency.value=Math.max(20,Math.min(20000,Number(p.freq)||1000));f.gain.value=Math.max(-24,Math.min(24,Number(p.gain)||0));f.Q.value=Math.max(.1,Math.min(12,Number(p.q)||1));current.connect(f);current=f;
   }else if(effect.type==='comp'||effect.type==='gate'){
    const c=audioCtx.createDynamicsCompressor();c.threshold.value=Number(p.threshold??-18);c.ratio.value=effect.type==='gate'?Math.max(10,Math.min(20,20)):Math.max(1,Math.min(20,Number(p.ratio)||3.5));c.attack.value=Math.max(.001,Number(p.attack??20)/1000);c.release.value=Math.max(.01,Number(p.release??150)/1000);c.knee.value=effect.type==='gate'?0:12;current.connect(c);current=c;
    if(effect.type==='comp'&&Number(p.makeup)>0){const g=audioCtx.createGain();g.gain.value=Math.pow(10,Math.min(24,Number(p.makeup))/20);current.connect(g);current=g}
