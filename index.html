@@ -532,6 +532,60 @@ header .sub{font-size:7px}
 /* Compact track rows and true zoom subdivisions */
 @media(max-width:900px){.track{min-height:76px!important;height:76px!important}.lane{min-height:76px!important;height:76px!important}.trackInfo{padding:5px 6px!important}.trackInfo strong{margin-bottom:2px!important}.track-actions{margin-top:3px!important;gap:2px!important}.track-actions button{padding:3px 5px!important}.track-toggles{gap:2px!important}.track-mix{gap:3px!important}.clip{top:7px!important;height:60px!important;padding:3px 5px!important}.wave{height:27px!important;margin-top:2px!important}}
 .ruler .major-tick{border-left:1px solid #69512e!important;color:#e0c17c!important;font-weight:700}.ruler .minor-tick{border-left:1px solid #332a1e!important;color:#746b5b!important;font-size:7px}
+
+/* Track header spacing: prevent long names and controls from colliding */
+#tracks .trackInfo{
+  display:flex!important;
+  flex-direction:column!important;
+  justify-content:center!important;
+  align-items:stretch!important;
+  gap:3px!important;
+  min-width:var(--track-head,150px)!important;
+  overflow:hidden!important;
+}
+#tracks .trackInfo strong{
+  display:-webkit-box!important;
+  -webkit-box-orient:vertical!important;
+  -webkit-line-clamp:2!important;
+  overflow:hidden!important;
+  text-overflow:ellipsis!important;
+  white-space:normal!important;
+  overflow-wrap:anywhere!important;
+  word-break:break-word!important;
+  line-height:1.2!important;
+  max-height:2.4em!important;
+  flex:0 0 auto!important;
+  margin:0!important;
+}
+#tracks .trackInfo .small{
+  display:block!important;
+  min-width:0!important;
+  overflow:hidden!important;
+  white-space:nowrap!important;
+  text-overflow:ellipsis!important;
+  flex:0 0 auto!important;
+  line-height:1.2!important;
+}
+#tracks .trackInfo .track-toggles,
+#tracks .trackInfo .track-mix,
+#tracks .trackInfo .track-tools{
+  flex:0 0 auto!important;
+  min-width:0!important;
+}
+#tracks .trackInfo .track-mix{margin:1px 0!important}
+#tracks .trackInfo .track-tools{margin:1px 0 0!important;flex-wrap:wrap!important}
+@media(max-width:900px){
+  #tracks .track,
+  #tracks .lane{height:94px!important;min-height:94px!important}
+  #tracks .trackInfo{height:94px!important;min-height:94px!important;padding:5px 6px!important}
+  #tracks .trackInfo strong{font-size:9px!important}
+}
+@media(max-width:650px){
+  #tracks .track,
+  #tracks .lane{height:94px!important;min-height:94px!important}
+  #tracks .trackInfo{height:94px!important;min-height:94px!important;padding:5px 6px!important}
+}
+
 </style></head>
 <body>
 <header><div><b>KING LICH STUDIO</b><div class="sub">Твій звук — твої правила · DIGITAL AUDIO WORKSTATION</div></div><div class="header-tools"><div class="sub" id="saveState">LOCAL SESSION · ГОТОВО</div><button id="clipActionsBtn" class="icon-tool plus-tool" aria-label="Функции и операции" title="Функции и операции">＋</button><button id="studioSettingsBtn" class="icon-tool" aria-label="Настройки студии" title="Настройки студии">⚙</button></div></header>
