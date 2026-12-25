@@ -779,10 +779,13 @@ function ensureTrackEffects(track){
  track.effects=track.effects.filter(e=>EFFECT_DEFS[e.type]);
  return track.effects;
 }
+const reverbImpulseCache=new Map();
 function createReverbImpulse(audioCtx,size,decay){
- const rate=audioCtx.sampleRate,duration=Math.max(.2,Math.min(8,decay*(.55+size*.9))),length=Math.floor(rate*duration),buffer=audioCtx.createBuffer(2,length,rate);
- for(let ch=0;ch<2;ch++){const data=buffer.getChannelData(ch);for(let i=0;i<length;i++){const fade=Math.pow(1-i/length,2.2+size*3);data[i]=(Math.random()*2-1)*fade*(ch===0?1:.96)}}
- return buffer;
+ const rate=audioCtx.sampleRate,sz=Math.max(0,Math.min(1,Number(size)||.65)),dc=Math.max(.2,Math.min(8,Number(decay)||1.8)),key=rate+':'+sz.toFixed(2)+':'+dc.toFixed(2);
+ if(reverbImpulseCache.has(key)){const hit=reverbImpulseCache.get(key);reverbImpulseCache.delete(key);reverbImpulseCache.set(key,hit);return hit}
+ const duration=Math.max(.2,Math.min(6,dc*(.55+sz*.9))),length=Math.floor(rate*duration),buffer=audioCtx.createBuffer(2,length,rate);
+ for(let ch=0;ch<2;ch++){const data=buffer.getChannelData(ch);for(let i=0;i<length;i++){const fade=Math.pow(1-i/length,2.2+sz*3);data[i]=(Math.random()*2-1)*fade*(ch===0?1:.96)}}
+ reverbImpulseCache.set(key,buffer);while(reverbImpulseCache.size>3)reverbImpulseCache.delete(reverbImpulseCache.keys().next().value);return buffer;
 }
 function connectEffectChain(audioCtx,input,effects,destination,bpm,runtimeFx){
  let current=input;
@@ -803,7 +806,11 @@ function updateLiveEffect(ti,effect){if(!ctx||!playing)return;const p=effect.par
  if(n.type==='comp'){set(n.comp.threshold,Number(p.threshold??-18));set(n.comp.ratio,Math.max(1,Math.min(20,Number(p.ratio)||3.5)));set(n.comp.attack,Math.max(.001,Number(p.attack??20)/1000));set(n.comp.release,Math.max(.01,Number(p.release??150)/1000));set(n.makeup.gain,Math.pow(10,Math.min(24,Number(p.makeup)||0)/20))}
  if(n.type==='delay'){const m=Math.max(0,Math.min(1,(Number(p.mix)||0)/100));set(n.dry.gain,1-m);set(n.wet.gain,m);set(n.delay.delayTime,Math.max(.001,Math.min(1.5,(Number(p.time)||315)/1000)));set(n.fb.gain,Math.max(0,Math.min(.9,(Number(p.feedback)||0)/100)))}
  if(n.type==='pingpong'){const m=Math.max(0,Math.min(1,(Number(p.mix)||0)/100)),count=Math.max(1,Math.min(8,Number(p.repeats)||4)),decay=Math.max(.1,Math.min(1,Number(p.decay??72)/100)),spread=Math.max(0,Math.min(1,Number(p.spread??100)/100)),interval=Math.max(.05,Math.min(2.5,Number(p.time)||.35));set(n.dry.gain,1-m);n.taps.forEach(t=>{set(t.delay.delayTime,interval*t.index);set(t.pan.pan,(t.index%2?-1:1)*spread);set(t.gain.gain,t.index<=count?m*Math.pow(decay,t.index-1)*.75:0)})}
- if(n.type==='reverb'){const m=Math.max(0,Math.min(1,(Number(p.mix)||0)/100));set(n.dry.gain,1-m);set(n.wet.gain,m);n.conv.buffer=createReverbImpulse(ctx,Number(p.size)||.65,Number(p.decay)||1.8)}
+ if(n.type==='reverb'){
+  const m=Math.max(0,Math.min(1,(Number(p.mix)||0)/100));set(n.dry.gain,1-m);set(n.wet.gain,m);
+  const wanted=(ctx.sampleRate)+':'+(Number(p.size)||.65).toFixed(2)+':'+(Number(p.decay)||1.8).toFixed(2);
+  if(n.reverbKey!==wanted){clearTimeout(n.reverbTimer);n.reverbTimer=setTimeout(()=>{try{const latest=effect.params||{},key=ctx.sampleRate+':'+(Number(latest.size)||.65).toFixed(2)+':'+(Number(latest.decay)||1.8).toFixed(2);if(n.reverbKey!==key){n.conv.buffer=createReverbImpulse(ctx,Number(latest.size)||.65,Number(latest.decay)||1.8);n.reverbKey=key}}catch(err){say('Не удалось обновить реверберацию: '+err.message)}},280)}
+ }
 })}
 function refreshPlaybackGraph(){if(!playing||!ctx)return;const position=playOffset+Math.max(0,ctx.currentTime-playStarted);playSources.forEach(src=>{try{src.stop()}catch{}});playSources=[];livePlaybackNodes.clear();playing=false;playOffset=position;play().catch(e=>say('Не удалось обновить звук в реальном времени: '+e.message))}
 const EFFECT_PRESETS_KEY='kls-effect-presets-v1';
@@ -844,7 +851,7 @@ function drawEffectEditor(track,container,scope='track'){
  head.append(title,enabled,up,down,remove);card.append(head);const controls=document.createElement('div');controls.className='effect-controls';
  def.params.forEach(([key,label,unit,min,max,step,defaultValue])=>{if(!Number.isFinite(Number(effect.params?.[key])))effect.params[key]=defaultValue;const value=Number(effect.params[key]),wrap=document.createElement('label');wrap.className='effect-param';const caption=document.createElement('span');caption.textContent=label;
  const range=document.createElement('input');range.type='range';range.min=min;range.max=max;range.step=step;range.value=value;const numeric=document.createElement('input');numeric.type='number';numeric.min=min;numeric.max=max;numeric.step=step;numeric.value=value;const suffix=document.createElement('small');suffix.textContent=unit;let changed=false;
- const apply=(raw,save)=>{const parsed=Number(raw);if(!Number.isFinite(parsed))return;const v=Math.max(min,Math.min(max,parsed));if(!changed){pushHistory();changed=true}effect.params[key]=v;numeric.value=String(v);range.value=String(v);if(scope==='master'){rebuildMasterChain();updateMasterFinalStatus()}else updateLiveEffect(project.tracks.indexOf(track),effect);if(save){persist();changed=false;say(def.name+' · '+label+' обновлён')}};
+ const apply=(raw,save)=>{const parsed=Number(raw);if(!Number.isFinite(parsed))return;const v=Math.max(min,Math.min(max,parsed));if(!changed){pushHistory();changed=true}effect.params[key]=v;numeric.value=String(v);range.value=String(v);if(scope==='master'){updateLiveMasterEffect(effect);updateMasterFinalStatus()}else updateLiveEffect(project.tracks.indexOf(track),effect);if(save){persist();changed=false;say(def.name+' · '+label+' обновлён')}};
  range.oninput=()=>apply(range.value,false);range.onchange=()=>{if(changed){persist();changed=false;if(scope==='master')updateMasterFinalStatus();say(def.name+' · '+label+' сохранён')}};numeric.onchange=()=>apply(numeric.value,true);wrap.append(caption,range,numeric,suffix);controls.append(wrap)});
  card.append(controls);list.append(card)});
  if(scope==='master')updateMasterFinalStatus();
