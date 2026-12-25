@@ -727,6 +727,25 @@ const EFFECT_DEFS={
 function effectDefaults(type){const d=EFFECT_DEFS[type];return {id:uid(),type,enabled:true,params:Object.fromEntries(d.params.map(p=>[p[0],p[6]]))}}
 function ensureMasterEffects(){if(!Array.isArray(project.masterEffects))project.masterEffects=[];project.masterEffects=project.masterEffects.filter(e=>EFFECT_DEFS[e?.type]&&['eqlow','eqhigh','comp','limiter'].includes(e.type));project.masterEffects.forEach(e=>{const d=EFFECT_DEFS[e.type];e.params=e.params||{};d.params.forEach(p=>{if(!Number.isFinite(Number(e.params[p[0]])))e.params[p[0]]=p[6]});e.enabled=e.enabled!==false;e.id=e.id||uid()});return project.masterEffects}
 function rebuildMasterChain(){if(!ctx||!masterBus||!masterGain)return;try{masterBus.disconnect()}catch{}masterRuntimeFx.clear();connectEffectChain(ctx,masterBus,ensureMasterEffects(),masterGain,Number($('bpm')?.value)||95,masterRuntimeFx)}
+function updateLiveMasterEffect(effect){
+ if(!ctx||!playing)return;
+ const p=effect.params||{},n=masterRuntimeFx.get(effect.id),now=ctx.currentTime+.01;
+ const set=(param,value)=>{if(param){param.cancelScheduledValues(now);param.setTargetAtTime(value,now,.035)}};
+ if(!n)return;
+ if(n.type==='eqlow'||n.type==='eqhigh'){
+  set(n.filter.frequency,Math.max(20,Math.min(20000,Number(p.freq)||1000)));
+  set(n.filter.gain,Math.max(-24,Math.min(24,Number(p.gain)||0)));
+  set(n.filter.Q,Math.max(.1,Math.min(12,Number(p.q)||1)));
+ }else if(n.type==='comp'){
+  set(n.comp.threshold,Number(p.threshold??-18));
+  set(n.comp.ratio,Math.max(1,Math.min(20,Number(p.ratio)||3.5)));
+  set(n.comp.attack,Math.max(.001,Number(p.attack??20)/1000));
+  set(n.comp.release,Math.max(.01,Number(p.release??150)/1000));
+  set(n.makeup.gain,Math.pow(10,Math.min(24,Number(p.makeup)||0)/20));
+ }else if(n.type==='limiter'){
+  set(n.limiter.threshold,Math.max(-12,Math.min(0,Number(p.threshold??-1))));
+ }
+}
 function ensureTrackEffects(track){
  if(!Array.isArray(track.effects)){
   track.effects=[];
@@ -780,7 +799,7 @@ function drawEffectEditor(track,container,scope='track'){
  if(!effects.length){const empty=document.createElement('p');empty.className='small';empty.textContent=scope==='master'?'Мастер-цепочка пуста. Выбери EQ LOW, EQ HIGH, COMPRESSOR или MASTER LIMITER выше.':'Цепочка эффектов пока пуста.';list.append(empty)}
  effects.forEach((effect,index)=>{const def=EFFECT_DEFS[effect.type];if(!def)return;const card=document.createElement('section');card.className='effect-module';card.dataset.effect=effect.type;card.style.setProperty('--fx-color',def.color);
  const head=document.createElement('div');head.className='effect-module-head';const title=document.createElement('strong');title.textContent=def.name;
- const enabled=document.createElement('label');enabled.className='effect-enabled';const toggle=document.createElement('input');toggle.type='checkbox';toggle.checked=effect.enabled!==false;toggle.onchange=()=>{pushHistory();effect.enabled=toggle.checked;if(scope==='master'){rebuildMasterChain();updateMasterFinalStatus()}else updateLiveEffect(project.tracks.indexOf(track),effect);persist();say(def.name+' '+(effect.enabled?'включён':'обойдён'))};enabled.append(toggle,document.createTextNode(' ВКЛ'));
+ const enabled=document.createElement('label');enabled.className='effect-enabled';const toggle=document.createElement('input');toggle.type='checkbox';toggle.checked=effect.enabled!==false;toggle.onchange=()=>{pushHistory();effect.enabled=toggle.checked;if(scope==='master'){updateLiveMasterEffect(effect);updateMasterFinalStatus()}else updateLiveEffect(project.tracks.indexOf(track),effect);persist();say(def.name+' '+(effect.enabled?'включён':'обойдён'))};enabled.append(toggle,document.createTextNode(' ВКЛ'));
  const up=document.createElement('button');up.type='button';up.textContent='↑';up.disabled=index===0;up.onclick=()=>{pushHistory();[effects[index-1],effects[index]]=[effects[index],effects[index-1]];if(scope==='master')rebuildMasterChain();persist();drawEffectEditor(track,container,scope)};
  const down=document.createElement('button');down.type='button';down.textContent='↓';down.disabled=index===effects.length-1;down.onclick=()=>{pushHistory();[effects[index+1],effects[index]]=[effects[index],effects[index+1]];if(scope==='master')rebuildMasterChain();persist();drawEffectEditor(track,container,scope)};
  const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.className='danger';remove.onclick=()=>{pushHistory();effects.splice(index,1);if(scope==='master'){rebuildMasterChain();updateMasterFinalStatus()}persist();drawEffectEditor(track,container,scope);say('Модуль удалён.')};
@@ -1293,8 +1312,8 @@ async function openProjectLibrary(){try{const db=await openDB();const list=await
 function ensureAudioContext(){if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)();if(!masterGain){masterGain=ctx.createGain();masterGain.gain.value=Number($('masterVolume')?.value||1);masterGain.connect(ctx.destination)}if(!masterBus){masterBus=ctx.createGain();rebuildMasterChain()}return ctx}
 async function audioContext(){const c=ensureAudioContext();if(c.state==='suspended')await c.resume();return c}
 function cacheAudioBuffer(data,buffer){if(!data||!buffer)return;audioBufferCache.delete(data);audioBufferCache.set(data,Promise.resolve(buffer));while(audioBufferCache.size>32)audioBufferCache.delete(audioBufferCache.keys().next().value)}
-async function decodeCachedAudio(data){if(!data)throw new Error('Нет аудиоданных');if(audioBufferCache.has(data))return audioBufferCache.get(data);const c=ensureAudioContext();const task=c.decodeAudioData(Uint8Array.from(atob(data),ch=>ch.charCodeAt(0)).buffer).then(buffer=>{return buffer}).catch(err=>{audioBufferCache.delete(data);throw err});audioBufferCache.set(data,task);while(audioBufferCache.size>32)audioBufferCache.delete(audioBufferCache.keys().next().value);return task}
-function preloadProjectAudio(){const clips=(project.tracks||[]).flatMap(t=>t.clips||[]).filter(c=>c?.data);for(const cl of clips){if(!audioBufferCache.has(cl.data))decodeCachedAudio(cl.data).catch(()=>{})}}
+let decodeQueue=Promise.resolve();async function decodeCachedAudio(data){if(!data)throw new Error('Нет аудиоданных');if(audioBufferCache.has(data))return audioBufferCache.get(data);const c=ensureAudioContext();const task=decodeQueue.then(()=>c.decodeAudioData(Uint8Array.from(atob(data),ch=>ch.charCodeAt(0)).buffer));decodeQueue=task.catch(()=>{});audioBufferCache.set(data,task);while(audioBufferCache.size>6)audioBufferCache.delete(audioBufferCache.keys().next().value);task.catch(()=>audioBufferCache.delete(data));return task}
+function preloadProjectAudio(){/* Audio is decoded on demand at playback to avoid allocating every project buffer on mobile. */}
 async function refreshMic(){try{await navigator.mediaDevices.getUserMedia({audio:true}).then(s=>s.getTracks().forEach(t=>t.stop()));const devices=await navigator.mediaDevices.enumerateDevices();const list=devices.filter(d=>d.kind==='audioinput');$('micSelect').innerHTML='';list.forEach((d,i)=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||'Микрофон '+(i+1);$('micSelect').append(o)});say(list.length?'Микрофоны доступны. Выбери нужный вход.':'Микрофон не найден.');}catch(e){say('Нет доступа к микрофону: '+e.message)}}
 async function autoCalibrateLatency(){
  const btn=$('autoCalibrateLatency'),status=$('latencyCalibrationStatus');
@@ -1341,12 +1360,24 @@ function beginRecordingPreview(track,offset){
   if(!recordingPreview||recordingPreview.clip!==clip)return;
   const elapsed=Math.max(.05,ctx.currentTime-recordingPreview.startedAt);clip.duration=elapsed;
   if(analyser){const data=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(data);let peak=0;for(let n=0;n<data.length;n++)peak=Math.max(peak,Math.abs(data[n]));clip.peaks.push(peak)}
-  if(clip.peaks.length>8192)clip.peaks.splice(0,clip.peaks.length-8192)
+  if(clip.peaks.length>8192)clip.peaks.splice(0,clip.peaks.length-8192);
   const ti=project.tracks.indexOf(track),ci=track.clips.indexOf(clip),el=ti>=0&&ci>=0?document.querySelector('.clip[data-track="'+ti+'"][data-clip="'+ci+'"]'):null;
-  if(el){el.style.width='max(calc(24px * var(--zoom,1)),calc('+(elapsed*8)+'px * var(--zoom,1)))';const label=el.querySelector(':scope > div:first-child');if(label)label.textContent='● REC · '+fmt(elapsed);const wave=el.querySelector('.wave');if(wave){wave.innerHTML='';clip.peaks.forEach(v=>{const bar=document.createElement('span');bar.style.height=Math.max(2,(Number(v)||0)*48)+'px';wave.append(bar)})}}
+  if(el){
+   el.style.width='max(calc(24px * var(--zoom,1)),calc('+(elapsed*8)+'px * var(--zoom,1)))';
+   const label=el.querySelector(':scope > div:first-child');if(label)label.textContent='● REC · '+fmt(elapsed);
+   const wave=el.querySelector('.wave');
+   if(wave&&wave.tagName==='CANVAS'){
+    const w=Math.max(1,Math.floor(el.clientWidth)),h=Math.max(1,Math.floor(wave.clientHeight||42)),dpr=Math.min(2,window.devicePixelRatio||1);
+    if(wave.width!==Math.floor(w*dpr)||wave.height!==Math.floor(h*dpr)){wave.width=Math.floor(w*dpr);wave.height=Math.floor(h*dpr);wave.style.width=w+'px';wave.style.height=h+'px'}
+    const g=wave.getContext('2d');g.clearRect(0,0,wave.width,wave.height);g.strokeStyle='#e8c77a';g.lineWidth=Math.max(1,dpr);
+    const count=Math.min(900,clip.peaks.length),step=wave.width/Math.max(1,count);g.beginPath();
+    for(let n=0;n<count;n++){const idx=Math.floor(n*clip.peaks.length/count),v=Math.max(0,Math.min(1,Number(clip.peaks[idx])||0)),x=(n+.5)*step,y=Math.max(1,v*h*dpr*.85);g.moveTo(x,(wave.height-y)/2);g.lineTo(x,(wave.height+y)/2)}
+    g.stroke();
+   }
+  }
   const pos=recordingPreview.offset+elapsed,head=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--track-head'))||145,p=$('playhead');if(p)p.style.left='calc('+head+'px + '+(pos*8*zoom)+'px)';$('clock').textContent=fmt(pos);
-  if(Math.abs(elapsed-Math.round(elapsed))<.12)updateTimelineExtent();
- },100);
+  if(Math.abs(elapsed-Math.round(elapsed))<.15)updateTimelineExtent();
+ },250);
  return clip;
 }
 function discardRecordingPreview(clip){
