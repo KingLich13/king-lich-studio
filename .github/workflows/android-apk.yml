@@ -14,6 +14,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Validate app JavaScript
+        run: |
+          node -e "const fs=require('fs');const h=fs.readFileSync('www/index.html','utf8');const a=[...h.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)];if(!a.length)throw Error('No inline script found');fs.writeFileSync('/tmp/kls.js',a[a.length-1][1]);"
+          node --check /tmp/kls.js
       - name: Install Capacitor
         run: npm install
       - name: Add Android platform
@@ -27,7 +31,7 @@ jobs:
           p=Path('android/app/src/main/AndroidManifest.xml')
           s=p.read_text()
           marker='<application'
-          permissions='  <uses-permission android:name="android.permission.RECORD_AUDIO" />\\n  <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\\n'
+          permissions='  <uses-permission android:name="android.permission.RECORD_AUDIO" />\n  <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n'
           if 'android.permission.RECORD_AUDIO' not in s:
               s=s.replace(marker, permissions+marker, 1)
               p.write_text(s)
