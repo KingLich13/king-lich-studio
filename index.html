@@ -787,6 +787,16 @@ function showClipActionMenu(trackIndex,clipIndex){
  modal.innerHTML='<div class="sheet" style="width:min(360px,100%);padding:18px;display:grid;gap:9px"><h3 style="margin:0 0 4px;font-size:15px;letter-spacing:1px">ДЕЙСТВИЯ С КЛИПОМ</h3><div style="font-size:11px;color:#aaa;margin-bottom:3px">Выбери действие для: '+String(clip.name||'Клип').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</div><button type="button" data-action="split" style="width:100%;padding:12px;text-align:left">✂ Разрезать по курсору</button><button type="button" data-action="duplicate" style="width:100%;padding:12px;text-align:left">⧉ Дублировать клип</button><button type="button" data-action="delete" class="danger" style="width:100%;padding:12px;text-align:left">⌫ Удалить клип</button><button type="button" data-action="cancel" style="width:100%;padding:10px;text-align:center">Отмена</button></div>';
  modal.classList.add('open');
 }
+function updateTimelineExtent(){
+ const ruler=$('timeline').querySelector('.ruler'),tracks=$('tracks');if(!ruler||!tracks)return;
+ let end=60;(project.tracks||[]).forEach(t=>(t.clips||[]).forEach(c=>{end=Math.max(end,(Number(c.offset)||0)+(Number(c.duration)||0))}));
+ end=Math.ceil((end+10)/10)*10;const intervals=Math.max(6,Math.ceil(end/10)),laneWidth=Math.max(840,Math.ceil(end*8*zoom)+24),totalWidth=150+laneWidth;
+ const set=(el,key,value)=>el.style.setProperty(key,value,'important');
+ set(ruler,'width',totalWidth+'px');set(ruler,'min-width',totalWidth+'px');set(ruler,'grid-template-columns','150px repeat('+intervals+', '+(80*zoom)+'px)');
+ const mode=ruler.dataset.mode||'time';ruler.innerHTML=Array.from({length:intervals},(_,i)=>'<span>'+(mode==='bars'?'Такт '+(i+1):fmt(i*10).replace(/\\.0$/,''))+'</span>').join('');
+ set(tracks,'width',totalWidth+'px');set(tracks,'min-width',totalWidth+'px');
+ tracks.querySelectorAll('.track').forEach(row=>{set(row,'width',totalWidth+'px');set(row,'min-width',totalWidth+'px');set(row,'grid-template-columns','150px '+laneWidth+'px');const lane=row.querySelector('.lane');if(lane){set(lane,'width',laneWidth+'px');set(lane,'min-width',laneWidth+'px');set(lane,'background-size',(80*zoom)+'px 100%,100% 100%')}});
+}
 function render(){
  migrateLegacyBeat();
  $('tracks').innerHTML='<div class="playhead" id="playhead"></div>';
@@ -820,6 +830,7 @@ function render(){
   drawAutomationOverlay(lane,t,i);
   row.append(lane);$('tracks').append(row)
  });
+ updateTimelineExtent();
 }
 
 
@@ -1228,7 +1239,7 @@ $('masterVolume').oninput=()=>{if(ctx&&masterGain)masterGain.gain.value=Number($
 $('returnStart').onclick=()=>{stop();$('clock').textContent='00:00.0';$('timeline').scrollLeft=0};
 $('backLibrary').onclick=openProjectLibrary;$('closeLibrary').onclick=()=>$('libraryModal').classList.remove('open');
 $('tracks').addEventListener('contextmenu',e=>{if(e.target.closest('.clip')){e.preventDefault();const el=e.target.closest('.clip');const ti=Number(el.dataset.track),ci=Number(el.dataset.clip);if(project.tracks[ti]?.clips[ci]&&confirm('Разрезать клип в его текущей позиции?'))say('Для точного разрезания сначала установи курсор воспроизведения на нужную позицию.')}});
-$('timeline').addEventListener('contextmenu',e=>{if(e.target.closest('.ruler')){e.preventDefault();const r=$('timeline').querySelector('.ruler');const mode=r.dataset.mode==='time'?'bars':'time';r.dataset.mode=mode;r.querySelectorAll('span').forEach((sp,i)=>sp.textContent=mode==='time'?('00:'+String(i*10).padStart(2,'0')):('Такт '+(i+1)));}});
+$('timeline').addEventListener('contextmenu',e=>{if(e.target.closest('.ruler')){e.preventDefault();const r=$('timeline').querySelector('.ruler');const mode=r.dataset.mode==='time'?'bars':'time';r.dataset.mode=mode;updateTimelineExtent();}});
 
 $('record').onclick=()=>recorder&&recorder.state==='recording'?stopRecording():startRecording();
 $('play').onclick=play;$('stop').onclick=()=>{stop();stopRecording()};$('refreshMic').onclick=refreshMic;$('addTrack').onclick=()=>addTrack();$('saveProject').onclick=persist;
