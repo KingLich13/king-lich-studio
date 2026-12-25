@@ -658,10 +658,21 @@ async function hydrateBeatWave(){
  catch(e){say('Бит загружен, но не удалось построить волну: '+e.message)}
  finally{window.__beatWaveLoading=false}
 }
+function migrateLegacyBeat(){
+ if(!project||!project.beat)return false;
+ project.tracks=Array.isArray(project.tracks)?project.tracks:[];
+ const b=project.beat;
+ const clip={name:b.name||'Beat',type:b.type||'audio/*',data:b.data,duration:Number(b.duration)||0,offset:0,trimStart:0,peaks:Array.isArray(b.peaks)?b.peaks:[],gainDb:0,fadeIn:0,fadeOut:0};
+ const track={id:uid(),name:'BEAT · '+(b.name||'Основа'),type:'Beat',clips:[clip],volume:1,pan:0,mute:false,solo:false,monitor:false,fx:{},automation:{volume:[],pan:[]}};
+ project.tracks.unshift(track);
+ project.beat=null;
+ if(activeTrack>0)activeTrack++;
+ else activeTrack=0;
+ return true;
+}
 function render(){
+ migrateLegacyBeat();
  $('tracks').innerHTML='<div class="playhead" id="playhead"></div>';
- if(project.beat&&!Array.isArray(project.beat.peaks))hydrateBeatWave();
- if(project.beat){const row=document.createElement('div');row.className='track beat-track';row.innerHTML='<div class="trackInfo"><strong>BEAT</strong><span class="small">Основа проекта</span><div class="track-toggles"><button class="active" disabled>M</button><button disabled>S</button></div></div><div class="lane"></div>';const lane=row.querySelector('.lane');const c=document.createElement('div');c.className='clip beat-clip';c.style.left='0';c.style.width='98%';const title=document.createElement('div');title.textContent=project.beat.name;c.append(title);const wave=document.createElement('div');wave.className='wave beat-wave';(project.beat.peaks||[]).forEach(v=>{const bar=document.createElement('span');bar.style.height=Math.max(2,v*34)+'px';wave.append(bar)});c.append(wave);lane.append(c);$('tracks').append(row)}
  project.tracks.forEach((t,i)=>{
   t.volume=t.volume??1;t.pan=t.pan??0;t.mute=!!t.mute;t.solo=!!t.solo;t.monitor=!!t.monitor;t.type=t.type||'Voice';
   const row=document.createElement('div');row.className='track'+(i===activeTrack?' active-track':'');row.dataset.track=i;
@@ -969,7 +980,6 @@ async function play(){
  }
  await audioContext();
  const anySolo=project.tracks.some(t=>t.solo),items=[];
- if(project.beat)items.push({data:project.beat.data,type:project.beat.type,offset:0,duration:undefined,trimStart:0,volume:1,pan:0,mute:false,fx:{}});
  project.tracks.forEach(t=>t.clips.forEach(c=>items.push({...c,volume:t.volume??1,pan:t.pan??0,fx:t.fx||{},automation:t.automation||{},mute:t.mute||(anySolo&&!t.solo)})));
  const decoded=[];
  for(const item of items){if(item.mute||!item.data)continue;try{const raw=Uint8Array.from(atob(item.data),c=>c.charCodeAt(0));const buf=await ctx.decodeAudioData(raw.buffer.slice(0));decoded.push({item,buf})}catch(e){say('Не удалось декодировать '+(item.name||'аудио')+': '+e.message)}}
@@ -1082,7 +1092,7 @@ $('timeline').addEventListener('contextmenu',e=>{if(e.target.closest('.ruler')){
 
 $('record').onclick=()=>recorder&&recorder.state==='recording'?stopRecording():startRecording();
 $('play').onclick=play;$('stop').onclick=()=>{stop();stopRecording()};$('refreshMic').onclick=refreshMic;$('addTrack').onclick=()=>addTrack();$('saveProject').onclick=persist;
-$('beatFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const data=await blobToBase64(f);const decoded=await (await audioContext()).decodeAudioData(await f.arrayBuffer());project.beat={name:f.name,type:f.type,data,duration:decoded.duration,peaks:makeWavePeaks(decoded.getChannelData(0))};render();await persist();say('Бит добавлен: отображается настоящая аудиоволна.')}catch(err){say('Не удалось загрузить аудиофайл: '+err.message)}};
+$('beatFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const data=await blobToBase64(f);const decoded=await (await audioContext()).decodeAudioData(await f.arrayBuffer());const track={id:uid(),name:'BEAT · '+f.name,type:'Beat',clips:[{name:f.name,type:f.type||'audio/*',data,duration:decoded.duration,offset:0,trimStart:0,peaks:makeWavePeaks(decoded.getChannelData(0)),gainDb:0,fadeIn:0,fadeOut:0}],volume:1,pan:0,mute:false,solo:false,monitor:false,fx:{},automation:{volume:[],pan:[]}};pushHistory();project.tracks.push(track);activeTrack=project.tracks.length-1;render();await persist();say('Бит добавлен как полноценная аудиодорожка. Его клип можно редактировать как вокал.')}catch(err){say('Не удалось загрузить аудиофайл: '+err.message)}finally{e.target.value=''}};
 $('newProject').onclick=()=>$('modal').classList.add('open');$('cancelModal').onclick=()=>$('modal').classList.remove('open');$('createProject').onclick=async()=>{await persist();project={id:uid(),name:$('projectName').value||'Новый проект',tracks:[],beat:null,lyrics:'',created:Date.now(),updated:Date.now(),bpm:Number($('bpm').value)||95,key:$('projectKey').value||'C'};$('lyricsText').value='';ensureTrack();render();await persist();$('modal').classList.remove('open');say('Создан новый проект.')};
 $('exportProject').onclick=()=>{const a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(project)],{type:'application/json'}));a.href=u;a.download=(project.name||'KLS-project').replace(/[^a-z0-9а-я_-]/gi,'_')+'.json';a.click();URL.revokeObjectURL(u)};
 $('importProject').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{project=JSON.parse(await f.text());$('lyricsText').value=project.lyrics||'';ensureTrack();render();await persist();say('Проект импортирован.')}catch(err){say('Ошибка импорта: '+err.message)}};
