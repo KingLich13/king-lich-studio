@@ -697,7 +697,7 @@ function openDrawer(mode,trackIndex=activeTrack){
  }else{
   const fields=mode==='master'?[['Master Volume','range',$('masterVolume').value],['Limiter','checkbox',true],['Auto Gain','checkbox',false],['Mastering intensity','range',50]]:mode==='pitch'?[['Key / Scale','select',project.key||'C'],['Correction strength','range',50]]:mode==='cleaner'?[['Noise reduction','range',40],['Room echo reduction','range',30],['Voice clarity','range',50]]:[['Track volume','range',t?.volume??1],['Pan','range',t?.pan??0]];
   fields.forEach(([label,type,val])=>{const l=document.createElement('label');l.textContent=label;const i=document.createElement(type==='select'?'select':'input');if(type==='select'){['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'].forEach(v=>{const o=document.createElement('option');o.textContent=v;i.append(o)});i.value=val}else{i.type=type;i.min=type==='range'?-1:0;i.max=type==='range'?1:1;i.step='.01';i.checked=!!val;if(type==='range')i.value=val}i.onchange=()=>{if(mode==='master'&&label==='Master Volume'){$('masterVolume').value=i.value;if(ctx&&masterGain)masterGain.gain.value=Number(i.value)} };l.append(i);c.append(l)});
- }}
+ }
  $('drawerActions').innerHTML='';const close=document.createElement('button');close.textContent='Готово';close.onclick=()=>$('fxDrawer').classList.remove('open');$('drawerActions').append(close)
 }
 
