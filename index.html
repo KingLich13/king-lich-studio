@@ -651,6 +651,9 @@ header .sub{font-size:7px}
 .clip .fade-in-handle{left:-8px}.clip .fade-out-handle{left:calc(100% - 12px)}
 .clip .fade-readout{position:absolute;z-index:9;left:50%;top:-23px;transform:translateX(-50%);white-space:nowrap;padding:2px 5px;border-radius:4px;background:#1b160e;color:#ffe6a5;border:1px solid #72572c;font-size:9px;pointer-events:none}
 
+/* Fine, high-resolution clip waveforms */
+.clip .wave{height:42px!important;margin-top:5px;display:block;width:100%;opacity:1;image-rendering:auto}
+.clip .wave+*{position:relative}
 </style></head>
 <body>
 <header><div><b>KING LICH STUDIO</b><div class="sub">Твій звук — твої правила · DIGITAL AUDIO WORKSTATION</div></div><div class="header-tools"><div class="sub" id="saveState">LOCAL SESSION · ГОТОВО</div><button id="clipActionsBtn" class="icon-tool plus-tool" aria-label="Функции и операции" title="Функции и операции">＋</button><button id="studioSettingsBtn" class="icon-tool" aria-label="Настройки студии" title="Настройки студии">⚙</button></div></header>
@@ -860,10 +863,24 @@ function drawAutomationOverlay(lane,track,index){
  draw('pan',pan,'#d87991',track.pan??0,-1,1,53,87,'PAN');
  lane.append(svg);
 }
-function makeWavePeaks(channel,bins=220){
+function makeWavePeaks(channel,bins=Math.min(8192,Math.max(512,Math.ceil(channel.length/Math.max(1,Math.floor((ctx?.sampleRate||44100)/120)))))){
  const peaks=[],step=Math.max(1,Math.ceil(channel.length/bins));
  for(let start=0;start<channel.length;start+=step){let peak=0;for(let i=start;i<Math.min(channel.length,start+step);i++)peak=Math.max(peak,Math.abs(channel[i]));peaks.push(peak)}
  return peaks;
+}
+const waveHydrating=new WeakSet();
+function hydrateClipWave(ti,ci,clip){
+ if(!clip?.data||!Array.isArray(clip.peaks)||clip.peaks.length>=512||waveHydrating.has(clip))return;
+ waveHydrating.add(clip);
+ (async()=>{try{const raw=Uint8Array.from(atob(clip.data),c=>c.charCodeAt(0));const decoded=await (await audioContext()).decodeAudioData(raw.buffer.slice(0));const latest=project.tracks[ti]?.clips[ci];if(latest!==clip)return;clip.peaks=makeWavePeaks(decoded.getChannelData(0));render();await persist()}catch(e){console.warn('Waveform detail:',e)}finally{waveHydrating.delete(clip)}})();
+}
+function drawClipWave(canvas,peaks){
+ const rect=canvas.getBoundingClientRect(),dpr=Math.max(1,window.devicePixelRatio||1),w=Math.max(1,Math.floor(rect.width*dpr)),h=Math.max(1,Math.floor(rect.height*dpr));
+ if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+ const c=canvas.getContext('2d');if(!c)return;c.clearRect(0,0,w,h);if(!peaks?.length)return;
+ const mid=h/2,step=peaks.length/w;c.strokeStyle='#e8c36d';c.lineWidth=Math.max(1,dpr*.72);c.lineCap='butt';c.beginPath();
+ for(let x=0;x<w;x++){const a=Math.floor(x*step),b=Math.max(a+1,Math.floor((x+1)*step));let peak=0;for(let k=a;k<Math.min(peaks.length,b);k++)peak=Math.max(peak,Number(peaks[k])||0);const amp=Math.max(dpr,peak*(h*.46));c.moveTo(x+.5,mid-amp);c.lineTo(x+.5,mid+amp)}
+ c.stroke();
 }
 async function hydrateBeatWave(){
  if(!project.beat?.data||Array.isArray(project.beat.peaks)||window.__beatWaveLoading)return;
@@ -953,7 +970,7 @@ function render(){
    ['pointerup','pointercancel','pointerleave'].forEach(type=>el.addEventListener(type,()=>{clearTimeout(holdTimer);holdStart=null}));
    el.addEventListener('click',e=>{if(holdOpened){e.preventDefault();e.stopImmediatePropagation();holdOpened=false}},true);el.style.left='calc('+((cl.offset||0)*8)+'px * var(--zoom,1))';el.style.width='max(calc(24px * var(--zoom,1)),calc('+(cl.duration*8)+'px * var(--zoom,1)))';
    const title=document.createElement('div');title.textContent=cl.recording?'● REC · '+fmt(cl.duration):cl.name;el.append(title);el.addEventListener('click',e=>{if(e.target.closest('audio,.clip-volume,.clip-handle'))return;if(mergeMode&&mergeFirst){if(mergeFirst.track===i&&mergeFirst.clip===j){say('Выбери другой клип этой же дорожки.');return}const first=mergeFirst,second={track:i,clip:j};mergeMode=false;mergeFirst=null;mergeClips(first,second);return}selectedClip={track:i,clip:j};selectedClips=[{track:i,clip:j}];document.querySelectorAll('.clip.selected').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');say('Выбран клип: '+cl.name)});
-   const wave=document.createElement('div');wave.className='wave';const peaks=cl.peaks||[],stride=Math.max(1,Math.ceil(peaks.length/220));for(let pi=0;pi<peaks.length;pi+=stride){let peak=0;for(let pj=pi;pj<Math.min(peaks.length,pi+stride);pj++)peak=Math.max(peak,Number(peaks[pj])||0);const b=document.createElement('span');b.style.height=Math.max(2,peak*24)+'px';wave.append(b)}el.append(wave);
+   const wave=document.createElement('canvas');wave.className='wave';wave.setAttribute('aria-label','Детальная аудиоволна');wave.style.width='100%';wave.style.display='block';wave.style.height='42px';const peaks=cl.peaks||[];drawClipWave(wave,peaks);el.append(wave);if(peaks.length<512)hydrateClipWave(i,j,cl);
    const volume=document.createElement('input');volume.type='range';volume.className='clip-volume';volume.min='-24';volume.max='12';volume.step='.5';volume.value=String(Number(cl.gainDb)||0);volume.title='Громкость клипа (dB)';let volumeHistory=false;volume.onpointerdown=()=>{if(!volumeHistory){pushHistory();volumeHistory=true}};volume.oninput=()=>{cl.gainDb=Number(volume.value);const node=livePlaybackNodes.get(i+':'+j);if(node?.clipLevel&&ctx)node.clipLevel.gain.setTargetAtTime(Math.pow(10,cl.gainDb/20),ctx.currentTime,.015)};volume.onchange=()=>{persist();volumeHistory=false};el.append(volume);
    ['left','right'].forEach(side=>{const h=document.createElement('i');h.className='clip-handle '+side;h.title=side==='left'?'Обрезать начало':'Обрезать конец';el.append(h)});
    cl.fadeIn=Number(cl.fadeIn)||0;cl.fadeOut=Number(cl.fadeOut)||0;
@@ -1279,7 +1296,7 @@ function beginRecordingPreview(track,offset){
   if(!recordingPreview||recordingPreview.clip!==clip)return;
   const elapsed=Math.max(.05,ctx.currentTime-recordingPreview.startedAt);clip.duration=elapsed;
   if(analyser){const data=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(data);let peak=0;for(let n=0;n<data.length;n++)peak=Math.max(peak,Math.abs(data[n]));clip.peaks.push(peak)}
-  if(clip.peaks.length>220){const compact=[];for(let n=0;n<clip.peaks.length;n+=2)compact.push(Math.max(clip.peaks[n]||0,clip.peaks[n+1]||0));clip.peaks=compact}
+  if(clip.peaks.length>8192)clip.peaks.splice(0,clip.peaks.length-8192)
   const ti=project.tracks.indexOf(track),ci=track.clips.indexOf(clip),el=ti>=0&&ci>=0?document.querySelector('.clip[data-track="'+ti+'"][data-clip="'+ci+'"]'):null;
   if(el){el.style.width='max(calc(24px * var(--zoom,1)),calc('+(elapsed*8)+'px * var(--zoom,1)))';const label=el.querySelector(':scope > div:first-child');if(label)label.textContent='● REC · '+fmt(elapsed);const wave=el.querySelector('.wave');if(wave){wave.innerHTML='';clip.peaks.forEach(v=>{const bar=document.createElement('span');bar.style.height=Math.max(2,(Number(v)||0)*48)+'px';wave.append(bar)})}}
   const pos=recordingPreview.offset+elapsed,head=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--track-head'))||145,p=$('playhead');if(p)p.style.left='calc('+head+'px + '+(pos*8*zoom)+'px)';$('clock').textContent=fmt(pos);
