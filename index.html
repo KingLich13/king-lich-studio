@@ -606,6 +606,31 @@ header .sub{font-size:7px}
  #tracks .trackInfo{height:76px!important;min-height:76px!important}
 }
 
+
+/* Mobile timeline alignment: keep the playhead knob fully inside the grid
+   and let the grid continue through unused track space. */
+#tracks>.playhead .playhead-handle{left:0!important}
+.timeline{display:flex!important;flex-direction:column!important}
+#tracks{
+ flex:1 0 auto!important;
+ min-height:calc(100% - 30px)!important;
+ position:relative!important;
+ background:transparent!important;
+}
+#tracks:before{
+ content:"";
+ position:absolute;
+ left:var(--track-head,150px);
+ right:0;
+ top:0;
+ bottom:0;
+ pointer-events:none;
+ z-index:0;
+ background-image:repeating-linear-gradient(90deg,transparent 0 calc(var(--grid-step,40px) - 1px),#342c20 calc(var(--grid-step,40px) - 1px) var(--grid-step,40px));
+}
+#tracks>.track{position:relative;z-index:1}
+#tracks>.playhead{z-index:20!important}
+
 </style></head>
 <body>
 <header><div><b>KING LICH STUDIO</b><div class="sub">Твій звук — твої правила · DIGITAL AUDIO WORKSTATION</div></div><div class="header-tools"><div class="sub" id="saveState">LOCAL SESSION · ГОТОВО</div><button id="clipActionsBtn" class="icon-tool plus-tool" aria-label="Функции и операции" title="Функции и операции">＋</button><button id="studioSettingsBtn" class="icon-tool" aria-label="Настройки студии" title="Настройки студии">⚙</button></div></header>
@@ -884,13 +909,15 @@ function updateTimelineExtent(){
  let end=0;(project.tracks||[]).forEach(t=>(t.clips||[]).forEach(c=>{end=Math.max(end,(Number(c.offset)||0)+(Number(c.duration)||0))}));
  end=Math.max(60,end);end=Math.ceil((end+8)/10)*10;
  const pxPerSec=8*zoom,majorStep=10,minorStep=zoom>=2.4?1:zoom>=1.6?2:zoom>=1.1?2.5:5;
- const intervals=Math.ceil(end/minorStep),laneWidth=Math.max(840,Math.ceil(end*pxPerSec)+24),totalWidth=150+laneWidth;
+ const head=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--track-head'))||150;
+ const intervals=Math.ceil(end/minorStep),laneWidth=Math.max(840,Math.ceil(end*pxPerSec)+24),totalWidth=head+laneWidth;
  const set=(el,key,value)=>el.style.setProperty(key,value,'important');
+ set(tracks,'--grid-step',(minorStep*pxPerSec)+'px');
  set(ruler,'width',totalWidth+'px');set(ruler,'min-width',totalWidth+'px');
- set(ruler,'grid-template-columns','150px repeat('+intervals+', '+(minorStep*pxPerSec)+'px)');
+ set(ruler,'grid-template-columns',head+'px repeat('+intervals+', '+(minorStep*pxPerSec)+'px)');
  const mode=ruler.dataset.mode||'time';ruler.innerHTML=Array.from({length:intervals},(_,i)=>{const sec=i*minorStep,isMajor=Math.abs(sec/majorStep-Math.round(sec/majorStep))<.001;const label=mode==='bars'?(isMajor?'Такт '+(Math.round(sec/majorStep)+1):''):(isMajor?fmt(sec).replace(/\\.0$/,''):'');return '<span class="'+(isMajor?'major-tick':'minor-tick')+'">'+label+'</span>'}).join('');
  set(tracks,'width',totalWidth+'px');set(tracks,'min-width',totalWidth+'px');
- tracks.querySelectorAll('.track').forEach(row=>{set(row,'width',totalWidth+'px');set(row,'min-width',totalWidth+'px');set(row,'grid-template-columns','150px '+laneWidth+'px');const lane=row.querySelector('.lane');if(lane){set(lane,'width',laneWidth+'px');set(lane,'min-width',laneWidth+'px');set(lane,'background-size',(minorStep*pxPerSec)+'px 100%,100% 100%');lane.style.backgroundImage='repeating-linear-gradient(90deg,#342c20 0 1px,transparent 1px '+(minorStep*pxPerSec)+'px),repeating-linear-gradient(90deg,transparent 0 '+(majorStep*pxPerSec-1)+'px,#5a472b '+(majorStep*pxPerSec-1)+'px '+(majorStep*pxPerSec)+'px)'}});
+ tracks.querySelectorAll('.track').forEach(row=>{set(row,'width',totalWidth+'px');set(row,'min-width',totalWidth+'px');set(row,'grid-template-columns',head+'px '+laneWidth+'px');const lane=row.querySelector('.lane');if(lane){set(lane,'width',laneWidth+'px');set(lane,'min-width',laneWidth+'px');set(lane,'background-size',(minorStep*pxPerSec)+'px 100%,100% 100%');lane.style.backgroundImage='repeating-linear-gradient(90deg,#342c20 0 1px,transparent 1px '+(minorStep*pxPerSec)+'px),repeating-linear-gradient(90deg,transparent 0 '+(majorStep*pxPerSec-1)+'px,#5a472b '+(majorStep*pxPerSec-1)+'px '+(majorStep*pxPerSec)+'px)'}});
 }
 function render(){
  migrateLegacyBeat();
