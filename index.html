@@ -1535,16 +1535,18 @@ async function extractAudioFromVideo(file){
   if(!Number.isFinite(video.duration)||video.duration<=0)throw new Error('Не удалось определить длительность видео.');
   await new Promise((resolve,reject)=>{if(video.readyState>=2)return resolve();video.onloadeddata=resolve;video.onerror=()=>reject(new Error('Не удалось прочитать видеоданные.'))});
   source=ac.createMediaElementSource(video);dest=ac.createMediaStreamDestination();source.connect(dest);stream=dest.stream;
-  if(!stream.getAudioTracks().length)throw new Error('В видео не найдена звуковая дорожка.');
-  const mime=['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus'].find(t=>MediaRecorder.isTypeSupported?.(t))||'';
   if(typeof MediaRecorder==='undefined')throw new Error('Этот браузер не поддерживает извлечение звука из видео. Попробуй Chrome.');
+  const mime=['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus'].find(t=>MediaRecorder.isTypeSupported?.(t))||'';
   const chunks=[];rec=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);
   const done=new Promise((resolve,reject)=>{rec.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};rec.onerror=()=>reject(new Error('Ошибка извлечения звуковой дорожки.'));rec.onstop=()=>resolve(new Blob(chunks,{type:rec.mimeType||'audio/webm'}))});
   if(ac.state==='suspended')await ac.resume();
   rec.start(500);await video.play();
   await new Promise((resolve,reject)=>{video.onended=resolve;video.onerror=()=>reject(new Error('Воспроизведение видео прервалось.'));video.ontimeupdate=()=>{if(video.duration>0)say('Извлекаю звук из видео… '+Math.round(video.currentTime/video.duration*100)+'%')};});
   rec.stop();const blob=await done;if(!blob.size)throw new Error('В видео нет доступного аудиосодержимого.');
-  return await ac.decodeAudioData(await blob.arrayBuffer());
+  const extracted=await ac.decodeAudioData(await blob.arrayBuffer());
+  let energy=0,samples=0;for(let ch=0;ch<extracted.numberOfChannels;ch++){const channel=extracted.getChannelData(ch),step=Math.max(1,Math.floor(channel.length/50000));for(let i=0;i<channel.length;i+=step){energy+=channel[i]*channel[i];samples++}}
+  if(!samples||Math.sqrt(energy/samples)<0.00001)throw new Error('В видео не обнаружена звуковая дорожка или звук полностью отсутствует.');
+  return extracted;
  }finally{
   try{if(rec&&rec.state!=='inactive')rec.stop()}catch{};try{stream?.getTracks().forEach(t=>t.stop())}catch{};try{source?.disconnect();dest?.disconnect()}catch{};video.pause();video.removeAttribute('src');video.load();video.remove();URL.revokeObjectURL(url);
  }
