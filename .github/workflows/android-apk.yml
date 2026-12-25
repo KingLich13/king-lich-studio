@@ -38,7 +38,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           p=Path('android/app/src/main/AndroidManifest.xml')
-          s=p.read_text().replace('android:icon="@mipmap/ic_launcher"','android:icon="@drawable/ic_launcher_legacy"')
+          s=p.read_text().replace('android:icon="@drawable/ic_launcher_legacy"','android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"')
           p.write_text(s)
           PY
       - name: Add Android audio permissions
