@@ -927,7 +927,7 @@ async function mergeSelectedByTrack(){
    decoded.forEach(({cl,buf})=>{const src=off.createBufferSource();src.buffer=buf;const fade=off.createGain(),gain=off.createGain(),pos=Math.max(0,(Number(cl.offset)||0)-start),trim=Math.max(0,Number(cl.trimStart)||0),len=Math.min(Number(cl.duration)||buf.duration,Math.max(0,buf.duration-trim),Math.max(0,duration-pos));if(len<=0)return;scheduleClipFade(fade.gain,cl,len,0,pos);gain.gain.value=Math.pow(10,(Number(cl.gainDb)||0)/20);src.connect(fade);fade.connect(gain);gain.connect(off.destination);src.start(pos,trim,len)});
    const out=await off.startRendering(),data=await blobToBase64(new Blob([audioBufferToWav(out,'24')],{type:'audio/wav'})),peaks=[],channel=out.getChannelData(0),step=Math.max(1,Math.ceil(channel.length/64));
    for(let p=0;p<channel.length;p+=step){let peak=0;for(let q=p;q<Math.min(channel.length,p+step);q++)peak=Math.max(peak,Math.abs(channel[q]));peaks.push(peak)}
-   renderedGroups.push({ti,indices:job.indices,merged:{name:'Соединённый клип · '+clips.length,data,type:'audio/wav',duration,offset:start,trimStart:0,fadeIn:0,fadeOut:0,gainDb:0,peaks}});
+   renderedGroups.push({ti:job.ti,indices:job.indices,merged:{name:'Соединённый клип · '+clips.length,data,type:'audio/wav',duration,offset:start,trimStart:0,fadeIn:0,fadeOut:0,gainDb:0,peaks}});
   }
   if(!renderedGroups.length){say('Не удалось найти пары аудиоклипов на выбранных дорожках.');return}
   pushHistory();
