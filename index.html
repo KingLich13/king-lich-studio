@@ -990,11 +990,11 @@ function render(){
   t.volume=t.volume??1;t.pan=t.pan??0;ensureTrackEffects(t);t.mute=!!t.mute;t.solo=!!t.solo;t.monitor=!!t.monitor;t.type=t.type||'Voice';
   const row=document.createElement('div');row.className='track'+(i===activeTrack?' active-track':'');row.dataset.track=i;
   const info=document.createElement('div');info.className='trackInfo';
-  const nameRow=document.createElement('div');nameRow.className='track-name-row';const name=document.createElement('strong');name.textContent=t.name;name.title=t.name;nameRow.append(name);const menu=document.createElement('button');menu.type='button';menu.className='track-menu-open';menu.textContent='⋯';menu.setAttribute('aria-label','Меню дорожки');menu.title='Действия с дорожкой';menu.onclick=e=>{e.stopPropagation();openTrackMenu(i,menu)};nameRow.append(menu);info.append(nameRow);
+  const nameRow=document.createElement('div');nameRow.className='track-name-row';const name=document.createElement('strong');name.textContent=t.name;name.title=t.name;nameRow.append(name);info.append(nameRow);
    info.addEventListener('click',e=>{if(e.target.closest('button,input,select,label,audio'))return;if(activeTrack!==i){activeTrack=i;render();say('Рабочая дорожка: '+t.name+'. Запись пойдёт сюда.')}});
   const meta=document.createElement('span');meta.className='small';meta.textContent=t.type+' · '+t.clips.length+' clip';info.append(meta);
   const toggles=document.createElement('div');toggles.className='track-toggles';
-  [['M',t.mute,'mute'],['S',t.solo,'solo']].forEach(([label,on,key])=>{const b=document.createElement('button');b.textContent=label;b.className=on?'active':'';b.onclick=()=>{pushHistory();t[key]=!t[key];render();refreshPlaybackGraph();persist()};toggles.append(b)});info.append(toggles);
+  [['M',t.mute,'mute'],['S',t.solo,'solo']].forEach(([label,on,key])=>{const b=document.createElement('button');b.textContent=label;b.className=on?'active':'';b.onclick=()=>{pushHistory();t[key]=!t[key];render();refreshPlaybackGraph();persist()};toggles.append(b)});const menu=document.createElement('button');menu.type='button';menu.className='track-menu-open';menu.textContent='⋯';menu.setAttribute('aria-label','Меню дорожки');menu.title='Действия с дорожкой';menu.onclick=e=>{e.stopPropagation();openTrackMenu(i,menu)};toggles.append(menu);info.append(toggles);
   const mix=document.createElement('div');mix.className='track-mix';
   [['VOL',0,1.5,.01,t.volume,'volume'],['PAN',-1,1,.01,t.pan,'pan']].forEach(([label,min,max,step,val,key])=>{const l=document.createElement('label');l.textContent=label;const inp=document.createElement('input');inp.type='range';inp.min=min;inp.max=max;inp.step=step;inp.value=val;inp.oninput=()=>{t[key]=Number(inp.value);livePlaybackNodes.forEach((n,k)=>{if(k.startsWith(i+':')){const p=key==='volume'?n.trackGain?.gain:n.pan?.pan;if(p)p.setTargetAtTime(Number(inp.value),ctx.currentTime,.015)}})};inp.onchange=()=>{persist()};l.append(inp);mix.append(l)});info.append(mix);
   const tools=document.createElement('div');tools.className='track-tools';
@@ -1620,3 +1620,9 @@ window.addEventListener('pagehide',()=>{try{if(typeof persist==='function')persi
 load();$('transportBpm').textContent=($('bpm').value||95)+' BPM';if(!navigator.mediaDevices?.getUserMedia){say('Этот браузер не поддерживает запись микрофона. Открой сайт по HTTPS в современном браузере.')}
 })();
 </script></body></html>
+
+/* Put the track actions menu beside Mute/Solo controls */
+#tracks .track-toggles{display:flex!important;align-items:center!important;gap:4px!important;flex-wrap:nowrap!important}
+#tracks .track-toggles .track-menu-open{flex:0 0 24px!important;width:24px!important;height:23px!important;min-width:24px!important;margin:0!important;padding:0!important;display:grid!important;place-items:center!important;border:1px solid #806331!important;border-radius:5px!important;background:#2a2115!important;color:#f2d58b!important;font-size:17px!important;line-height:1!important}
+#tracks .track-name-row{display:block!important;width:100%!important;min-width:0!important}
+#tracks .track-name-row>strong{display:block!important;width:100%!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
