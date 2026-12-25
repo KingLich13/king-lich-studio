@@ -1424,13 +1424,17 @@ async function doCountIn(){if(!$('countIn').checked||countInRunning)return;count
 function blobToBase64(blob){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=()=>rej(r.error);r.readAsDataURL(blob)})}
 function cleanupMic(){if(raf)cancelAnimationFrame(raf);raf=0;if(source){try{source.disconnect()}catch{}}if(stream)stream.getTracks().forEach(t=>t.stop());source=null;stream=null;analyser=null;$('meterBar').style.width='0';$('meterDb').textContent='— dB';$('record').textContent='● Запись'}
 function stopRecording(){if(recorder&&recorder.state==='recording'){clearInterval(recordingUiTimer);recordingUiTimer=0;stop();recorder.stop();say('Запись и воспроизведение остановлены. Обрабатываю аудиозапись…')}}
+let playStarting=false;
 async function play(){
+ if(playStarting)return;
  if(playing){
   playOffset+=Math.max(0,ctx.currentTime-playStarted);
   playSources.forEach(src=>{try{src.stop()}catch{}});playSources=[];livePlaybackNodes.clear();playing=false;
   if(metroTimer){clearInterval(metroTimer);metroTimer=0}
   $('play').textContent='▶';updatePlayhead();say('Пауза. Позиция сохранена: '+fmt(playOffset));return;
  }
+ playStarting=true;$('play').disabled=true;$('play').textContent='…';
+ try{
  await audioContext();
  const anySolo=project.tracks.some(t=>t.solo),items=[];
  project.tracks.forEach((t,ti)=>{if(ti===recordingTrackIndex)return;t.clips.forEach((c,ci)=>items.push({...c,__trackIndex:ti,__clipIndex:ci,volume:t.volume??1,pan:t.pan??0,fx:ensureTrackEffects(t),automation:t.automation||{},mute:t.mute||(anySolo&&!t.solo)}))});
@@ -1457,6 +1461,8 @@ async function play(){
   src.start(when,trim+skip,remaining);playSources.push(src);
  }
  $('play').textContent='Ⅱ';if($('metronome').checked)startMetronome();updatePlayhead();say(ready.length?'Воспроизведение проекта':'В проекте пока нет аудиоклипов.');
+ }catch(e){say('Не удалось запустить воспроизведение: '+(e?.message||e));playing=false;}
+ finally{playStarting=false;$('play').disabled=false;if(!playing)$('play').textContent='▶'}
 }
 
 function connectOfflineFx(audioCtx,input,fx,destination,bpm){connectEffectChain(audioCtx,input,Array.isArray(fx)?fx:[],destination,bpm)}
@@ -1507,8 +1513,11 @@ async function exportMixdown(){
  }catch(e){say('Ошибка экспорта WAV: '+e.message)}
 }
 function masterSignature(){
- project.tracks.forEach(t=>ensureTrackEffects(t));
- return JSON.stringify({tracks:project.tracks,beat:project.beat,masterEffects:ensureMasterEffects(),bpm:$('bpm')?.value||95,meter:$('meter')?.value||'4/4',key:$('projectKey')?.value||'C',masterVolume:$('masterVolume')?.value||1});
+ // Never stringify embedded base64 audio: it can be tens of megabytes and freeze/crash mobile browsers.
+ const clipKey=c=>({id:c.id,name:c.name,dataLength:(c.data||'').length,dataHead:(c.data||'').slice(0,24),dataTail:(c.data||'').slice(-24),offset:c.offset,trimStart:c.trimStart,duration:c.duration,gainDb:c.gainDb,fadeIn:c.fadeIn,fadeOut:c.fadeOut,volume:c.volume,pan:c.pan,automation:c.automation});
+ const beat=project.beat?{name:project.beat.name,dataLength:(project.beat.data||'').length,dataHead:(project.beat.data||'').slice(0,24),dataTail:(project.beat.data||'').slice(-24),duration:project.beat.duration}:null;
+ const tracks=project.tracks.map(t=>({id:t.id,name:t.name,volume:t.volume,pan:t.pan,mute:t.mute,solo:t.solo,effects:ensureTrackEffects(t),automation:t.automation,clips:(t.clips||[]).map(clipKey)}));
+ return JSON.stringify({tracks,beat,masterEffects:ensureMasterEffects(),bpm:$('bpm')?.value||95,meter:$('meter')?.value||'4/4',key:$('projectKey')?.value||'C',masterVolume:$('masterVolume')?.value||1});
 }
 let masteredMp3Blob=null;
 function updateMasterFinalStatus(){const state=$('masterFinalState');if(!state)return;state.textContent=project.masterFinalizedSignature===masterSignature()?'✓ Финальная версия готова. Нажми «Сохранить», чтобы скачать MP3.':'Есть изменения после мастеринга. MP3 заблокирован — заверши мастеринг заново.'}
