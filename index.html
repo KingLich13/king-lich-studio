@@ -665,7 +665,7 @@ header .sub{font-size:7px}
 </section>
 <section class="toolbar" aria-label="Добавление и импорт дорожек">
 <select id="trackType"><option value="Voice">Voice / Audio</option><option value="Guitar">Guitar</option><option value="Bass">Bass</option></select><button id="addTrack">＋ Add Track</button>
-<label>Импорт аудио <input id="beatFile" type="file" accept="audio/*"></label><label>Импорт проекта <input id="importProject" type="file" accept=".json,application/json"></label>
+<label>Импорт аудио / видео <input id="beatFile" type="file" accept="audio/*,video/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.opus,.mp4,.mov,.m4v,.webm,.mkv,.3gp"></label><label>Импорт проекта <input id="importProject" type="file" accept=".json,application/json"></label>
 
 </section>
 <section class="transport" aria-label="Уровень входа"><div style="display:flex;gap:7px;align-items:center"><span class="small">INPUT</span><div class="meter"><i id="meterBar"></i></div><span id="meterDb" class="small">— dB</span></div><div class="small" id="transportHint">Единый транспорт проекта</div><div class="small">4/4 · <span id="transportBpm">95 BPM</span></div></section>
@@ -1526,7 +1526,44 @@ $('timeline').addEventListener('contextmenu',e=>{if(e.target.closest('.ruler')){
 
 $('record').onclick=()=>recorder&&recorder.state==='recording'?stopRecording():startRecording();
 $('play').onclick=play;$('stop').onclick=()=>{stop();stopRecording()};$('refreshMic').onclick=refreshMic;$('addTrack').onclick=()=>addTrack();$('saveProject').onclick=saveProjectAndDownload;
-$('beatFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const data=await blobToBase64(f);const decoded=await (await audioContext()).decodeAudioData(await f.arrayBuffer());cacheAudioBuffer(data,decoded);const track={id:uid(),name:'BEAT · '+f.name,type:'Beat',clips:[{name:f.name,type:f.type||'audio/*',data,duration:decoded.duration,offset:0,trimStart:0,peaks:makeWavePeaks(decoded.getChannelData(0)),gainDb:0,fadeIn:0,fadeOut:0}],volume:1,pan:0,mute:false,solo:false,monitor:false,fx:{},automation:{volume:[],pan:[]}};pushHistory();project.tracks.push(track);activeTrack=project.tracks.length-1;render();await persist();say('Бит добавлен как полноценная аудиодорожка. Его клип можно редактировать как вокал.')}catch(err){say('Не удалось загрузить аудиофайл: '+err.message)}finally{e.target.value=''}};
+async function extractAudioFromVideo(file){
+ const ac=await audioContext(),url=URL.createObjectURL(file),video=document.createElement('video');
+ video.preload='auto';video.playsInline=true;video.muted=false;video.src=url;video.style.cssText='position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:-10px;top:-10px';document.body.append(video);
+ let source=null,dest=null,rec=null,stream=null;
+ try{
+  await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error('Браузер не смог открыть видеофайл.'));video.load()});
+  if(!Number.isFinite(video.duration)||video.duration<=0)throw new Error('Не удалось определить длительность видео.');
+  await new Promise((resolve,reject)=>{if(video.readyState>=2)return resolve();video.onloadeddata=resolve;video.onerror=()=>reject(new Error('Не удалось прочитать видеоданные.'))});
+  source=ac.createMediaElementSource(video);dest=ac.createMediaStreamDestination();source.connect(dest);stream=dest.stream;
+  if(!stream.getAudioTracks().length)throw new Error('В видео не найдена звуковая дорожка.');
+  const mime=['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus'].find(t=>MediaRecorder.isTypeSupported?.(t))||'';
+  if(typeof MediaRecorder==='undefined')throw new Error('Этот браузер не поддерживает извлечение звука из видео. Попробуй Chrome.');
+  const chunks=[];rec=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);
+  const done=new Promise((resolve,reject)=>{rec.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};rec.onerror=()=>reject(new Error('Ошибка извлечения звуковой дорожки.'));rec.onstop=()=>resolve(new Blob(chunks,{type:rec.mimeType||'audio/webm'}))});
+  if(ac.state==='suspended')await ac.resume();
+  rec.start(500);await video.play();
+  await new Promise((resolve,reject)=>{video.onended=resolve;video.onerror=()=>reject(new Error('Воспроизведение видео прервалось.'));video.ontimeupdate=()=>{if(video.duration>0)say('Извлекаю звук из видео… '+Math.round(video.currentTime/video.duration*100)+'%')};});
+  rec.stop();const blob=await done;if(!blob.size)throw new Error('В видео нет доступного аудиосодержимого.');
+  return await ac.decodeAudioData(await blob.arrayBuffer());
+ }finally{
+  try{if(rec&&rec.state!=='inactive')rec.stop()}catch{};try{stream?.getTracks().forEach(t=>t.stop())}catch{};try{source?.disconnect();dest?.disconnect()}catch{};video.pause();video.removeAttribute('src');video.load();video.remove();URL.revokeObjectURL(url);
+ }
+}
+$('beatFile').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ try{
+  const isVideo=f.type.startsWith('video/')||/\.(mp4|mov|m4v|webm|mkv|3gp)$/i.test(f.name);
+  say(isVideo?'Извлекаю только звук из видео…':'Загружаю аудиофайл…');
+  const decoded=isVideo?await extractAudioFromVideo(f):await (async()=>{const raw=await f.arrayBuffer();return (await audioContext()).decodeAudioData(raw)})();
+  const wav=audioBufferToWav(decoded,'24'),audioBlob=new Blob([wav],{type:'audio/wav'}),data=await blobToBase64(audioBlob);
+  cacheAudioBuffer(data,decoded);
+  const audioName=isVideo?f.name.replace(/\.[^.]+$/,'')+' · audio.wav':f.name;
+  const track={id:uid(),name:'BEAT · '+audioName,type:'Beat',clips:[{name:audioName,type:'audio/wav',data,duration:decoded.duration,offset:0,trimStart:0,peaks:makeWavePeaks(decoded.getChannelData(0)),gainDb:0,fadeIn:0,fadeOut:0}],volume:1,pan:0,mute:false,solo:false,monitor:false,fx:{},automation:{volume:[],pan:[]}};
+  pushHistory();project.tracks.push(track);activeTrack=project.tracks.length-1;render();await persist();
+  say(isVideo?'Готово: из видео извлечён только звук. Видеодорожка не импортирована.':'Аудиофайл добавлен как полноценная редактируемая дорожка.');
+ }catch(err){say('Не удалось импортировать файл: '+err.message)}
+ finally{e.target.value=''}
+};
 $('newProject').onclick=()=>$('modal').classList.add('open');$('cancelModal').onclick=()=>$('modal').classList.remove('open');$('createProject').onclick=async()=>{await persist();project={id:uid(),name:$('projectName').value||'Новый проект',tracks:[],masterEffects:[],beat:null,lyrics:'',created:Date.now(),updated:Date.now(),bpm:Number($('bpm').value)||95,meter:$('meter').value||'4/4',key:$('projectKey').value||'C',latencyCompensationMs:0};if(masterBus)rebuildMasterChain();$('lyricsText').value='';ensureTrack();render();await persist();$('modal').classList.remove('open');say('Создан новый проект.')};
 $('exportProject').onclick=()=>{const a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(project)],{type:'application/json'}));a.href=u;a.download=(project.name||'KLS-project').replace(/[^a-z0-9а-я_-]/gi,'_')+'.json';a.click();URL.revokeObjectURL(u)};
 $('importProject').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{project=JSON.parse(await f.text());if(masterBus)rebuildMasterChain();$('lyricsText').value=project.lyrics||'';ensureTrack();render();preloadProjectAudio();await persist();say('Проект импортирован.')}catch(err){say('Ошибка импорта: '+err.message)}};
