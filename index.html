@@ -643,10 +643,10 @@ function drawEffectEditor(track,container){
    const range=document.createElement('input');range.type='range';range.min=min;range.max=max;range.step=step;range.value=value;
    const numeric=document.createElement('input');numeric.type='number';numeric.min=min;numeric.max=max;numeric.step=step;numeric.value=value;
    const suffix=document.createElement('small');suffix.textContent=unit;
-   let saved=false;const apply=raw=>{const v=Math.max(min,Math.min(max,Number(raw)));if(!Number.isFinite(v))return;if(!saved){pushHistory();saved=true}effect.params[key]=v;range.value=String(v);numeric.value=String(v);persist()};
-   range.oninput=()=>{numeric.value=range.value;effect.params[key]=Number(range.value)};
-   range.onchange=()=>{saved=false;apply(range.value);saved=false;say(def.name+' · '+label+': '+range.value+' '+unit)};
-   numeric.onchange=()=>{saved=false;apply(numeric.value);saved=false;say(def.name+' · '+label+' обновлён')};
+   let changed=false;const clampValue=raw=>Math.max(min,Math.min(max,Number(raw)));
+   range.oninput=()=>{const v=clampValue(range.value);if(!Number.isFinite(v))return;if(!changed){pushHistory();changed=true}effect.params[key]=v;numeric.value=String(v)};
+   range.onchange=()=>{if(changed){persist();changed=false}say(def.name+' · '+label+': '+range.value+' '+unit)};
+   numeric.onchange=()=>{const v=clampValue(numeric.value);if(!Number.isFinite(v))return;if(!changed)pushHistory();effect.params[key]=v;range.value=String(v);numeric.value=String(v);persist();changed=false;say(def.name+' · '+label+' обновлён')};
    wrap.append(caption,range,numeric,suffix);controls.append(wrap);
   });
   card.append(controls);list.append(card);
@@ -1108,7 +1108,7 @@ async function exportMixdown(){
    const buf=await (await audioContext()).decodeAudioData(raw.buffer.slice(0));
    const trim=Math.max(0,it.trimStart||0),duration=Math.max(.01,Math.min(it.duration??buf.duration,buf.duration-trim));
    decoded.push({it,buf,trim,duration});
-   length=Math.max(length,(it.offset||0)+duration+((ensureTrackEffects(project.tracks.find(t=>t.clips.includes(it))||{effects:[]}).some(e=>e.enabled&&(e.type==='delay'||e.type==='reverb')))?2:0));
+   length=Math.max(length,(it.offset||0)+duration+(((it.fx||[]).some(e=>e.enabled&&(e.type==='delay'||e.type==='reverb')))?2:0));
   }
   if(!decoded.length){say('Нет аудио для экспорта.');return}
   const rate=44100,off=new OfflineAudioContext(2,Math.ceil(length*rate),rate);
