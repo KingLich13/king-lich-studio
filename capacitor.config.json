@@ -1,0 +1,11 @@
+{
+  "appId": "com.kinglich.studio",
+  "appName": "KING LICH STUDIO",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
