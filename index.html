@@ -631,6 +631,16 @@ header .sub{font-size:7px}
 #tracks>.track{position:relative;z-index:1}
 #tracks>.playhead{z-index:20!important}
 
+/* Mastering modules: always visible, explicit controls, mobile scroll. */
+#drawerContent.effect-editor{display:block!important;overflow-y:auto!important;max-height:62dvh!important;min-height:0!important}
+#drawerContent.effect-editor .effect-chain-list{display:flex!important;flex-direction:column!important;gap:10px!important}
+#drawerContent.effect-editor .effect-module{display:block!important}
+#drawerContent.effect-editor .effect-controls{display:grid!important;visibility:visible!important;opacity:1!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+#drawerContent.effect-editor .effect-param{display:grid!important;min-width:0!important}
+.master-effect-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:8px 0 12px}
+.master-effect-picker button{min-width:0;white-space:normal;min-height:40px;border:1px solid var(--fx-color,#b58b43)!important;color:var(--fx-color,#e8c775)!important;background:#17130e!important;font-size:11px!important;font-weight:700}
+@media(max-width:650px){#drawerContent.effect-editor{max-height:58dvh!important}.master-effect-picker{grid-template-columns:repeat(2,minmax(0,1fr))}#drawerContent.effect-editor .effect-controls{grid-template-columns:minmax(0,1fr)!important}}
+
 </style></head>
 <body>
 <header><div><b>KING LICH STUDIO</b><div class="sub">Твій звук — твої правила · DIGITAL AUDIO WORKSTATION</div></div><div class="header-tools"><div class="sub" id="saveState">LOCAL SESSION · ГОТОВО</div><button id="clipActionsBtn" class="icon-tool plus-tool" aria-label="Функции и операции" title="Функции и операции">＋</button><button id="studioSettingsBtn" class="icon-tool" aria-label="Настройки студии" title="Настройки студии">⚙</button></div></header>
@@ -726,44 +736,29 @@ function updateLiveEffect(ti,effect){if(!ctx||!playing)return;const p=effect.par
 })}
 function refreshPlaybackGraph(){if(!playing||!ctx)return;const position=playOffset+Math.max(0,ctx.currentTime-playStarted);playSources.forEach(src=>{try{src.stop()}catch{}});playSources=[];livePlaybackNodes.clear();playing=false;playOffset=position;play().catch(e=>say('Не удалось обновить звук в реальном времени: '+e.message))}
 function drawEffectEditor(track,container,scope='track'){
- container.classList.add('effect-editor');
+ container.classList.add('effect-editor');container.innerHTML='';
  const effects=scope==='master'?ensureMasterEffects():ensureTrackEffects(track);
- const addRow=document.createElement('div');addRow.className='effect-add-row';
  const available=scope==='master'?['eqlow','eqhigh','comp','limiter']:Object.keys(EFFECT_DEFS);
- const choose=document.createElement('select');choose.innerHTML='<option value="">＋ Добавить модуль…</option>'+available.map(k=>'<option value="'+k+'">'+EFFECT_DEFS[k].name+'</option>').join('');
- const addHint=document.createElement('small');addHint.className='small';addHint.textContent='Выбери модуль — он сразу появится ниже с открытыми настройками.';choose.onchange=()=>{if(!choose.value)return;const type=choose.value;pushHistory();effects.push(effectDefaults(type));if(scope==='master')rebuildMasterChain();refreshPlaybackGraph();persist();drawEffectEditor(track,container,scope);say(EFFECT_DEFS[type].name+' добавлен. Настрой параметры ниже.')};addRow.append(choose,addHint);container.append(addRow);
- const list=document.createElement('div');list.className='effect-chain-list';container.append(list);
- if(!effects.length){const empty=document.createElement('p');empty.className='small';empty.textContent=scope==='master'?'Мастер-цепочка пока пустая. Добавь EQ, компрессор или лимитер — обработка затронет весь общий микс.':'Цепочка пока пустая. Добавь первый модуль — он будет обрабатывать звук этой дорожки.';list.append(empty)}
- effects.forEach((effect,index)=>{
-  const def=EFFECT_DEFS[effect.type],card=document.createElement('section');card.className='effect-module';card.dataset.effect=effect.type;card.style.setProperty('--fx-color',def.color);
-  const head=document.createElement('div');head.className='effect-module-head';
-  const title=document.createElement('strong');title.textContent=def.name;
-  const enabled=document.createElement('label');enabled.className='effect-enabled';const toggle=document.createElement('input');toggle.type='checkbox';toggle.checked=effect.enabled;toggle.onchange=()=>{pushHistory();effect.enabled=toggle.checked;if(scope==='master'){rebuildMasterChain();updateMasterFinalStatus()}refreshPlaybackGraph();persist();say(def.name+' '+(effect.enabled?'включён':'обойдён'))};enabled.append(toggle,document.createTextNode(' ON'));
-  const up=document.createElement('button');up.textContent='↑';up.disabled=index===0;up.onclick=()=>{pushHistory();[effects[index-1],effects[index]]=[effects[index],effects[index-1]];if(scope==='master')rebuildMasterChain();refreshPlaybackGraph();persist();drawEffectEditor(track,container,scope)};
-  const down=document.createElement('button');down.textContent='↓';down.disabled=index===effects.length-1;down.onclick=()=>{pushHistory();[effects[index+1],effects[index]]=[effects[index],effects[index+1]];if(scope==='master')rebuildMasterChain();refreshPlaybackGraph();persist();drawEffectEditor(track,container,scope)};
-  const remove=document.createElement('button');remove.textContent='×';remove.className='danger';remove.onclick=()=>{if(!confirm('Удалить '+def.name+' из цепочки?'))return;pushHistory();effects.splice(index,1);if(scope==='master')rebuildMasterChain();refreshPlaybackGraph();persist();drawEffectEditor(track,container,scope);say('Модуль удалён.')};
-  head.append(title,enabled,up,down,remove);card.append(head);
-  const graph=document.createElement('div');graph.className='effect-graph';
-  const path=effect.type==='limiter'?'M4 10 L90 10 Q130 10 155 32 T296 60':effect.type==='hpf'?'M4 64 Q35 64 58 24 T296 12':effect.type==='eqlow'?'M4 30 Q45 30 75 47 T145 30 H296':effect.type==='eqhigh'?'M4 40 H170 Q220 40 255 18 T296 12':effect.type==='comp'?'M4 64 L90 36 Q135 22 296 8':effect.type==='gate'?'M4 60 H70 L90 18 H296':effect.type==='delay'?'M8 8V62 M42 18V62 M76 28V62 M110 36V62 M144 43V62 M178 48V62 M212 52V62 M246 55V62':'M4 8 Q50 15 90 34 T296 63';
-  graph.innerHTML='<svg viewBox="0 0 300 70" role="img" aria-label="'+def.name+' response"><path d="M0 14H300 M0 35H300 M0 56H300 M50 0V70 M100 0V70 M150 0V70 M200 0V70 M250 0V70" stroke="#ffffff12" fill="none"/><path d="'+path+'" stroke="'+def.color+'" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>';card.append(graph);
-  const controls=document.createElement('div');controls.className='effect-controls';controls.style.display='grid';
-  def.params.forEach(([key,label,unit,min,max,step])=>{
-   const value=Number(effect.params[key]),wrap=document.createElement('label');wrap.className='effect-param';
-   const caption=document.createElement('span');caption.textContent=label;
-   const range=document.createElement('input');range.type='range';range.min=min;range.max=max;range.step=step;range.value=value;
-   const numeric=document.createElement('input');numeric.type='number';numeric.min=min;numeric.max=max;numeric.step=step;numeric.value=value;
-   const suffix=document.createElement('small');suffix.textContent=unit;
-   let changed=false;const apply=raw=>{const v=Math.max(min,Math.min(max,Number(raw)));if(!Number.isFinite(v))return;if(!changed){pushHistory();changed=true}effect.params[key]=v;numeric.value=String(v);range.value=String(v);if(scope==='master'){rebuildMasterChain();refreshPlaybackGraph();updateMasterFinalStatus()}else updateLiveEffect(project.tracks.indexOf(track),effect)};
-   range.oninput=()=>apply(range.value);
-   range.onchange=()=>{if(changed){persist();changed=false}say(def.name+' · '+label+': '+range.value+' '+unit)};
-   numeric.onchange=()=>{apply(numeric.value);persist();changed=false;say(def.name+' · '+label+' обновлён')};
-   wrap.append(caption,range,numeric,suffix);controls.append(wrap);
-  });
-  card.append(controls);list.append(card);
- });
+ const addRow=document.createElement('div');addRow.className='effect-add-row';
+ const hint=document.createElement('p');hint.className='small';hint.textContent=scope==='master'?'Модули ниже обрабатывают общий сигнал всех дорожек и бита. Нажми на модуль — его настройки появятся сразу.':'Эффекты применяются к выбранной дорожке.';addRow.append(hint);
+ if(scope==='master'){const picker=document.createElement('div');picker.className='master-effect-picker';available.forEach(type=>{const b=document.createElement('button');b.type='button';b.textContent=EFFECT_DEFS[type].name;b.style.setProperty('--fx-color',EFFECT_DEFS[type].color);b.onclick=()=>{pushHistory();effects.push(effectDefaults(type));rebuildMasterChain();persist();drawEffectEditor(track,container,scope);updateMasterFinalStatus();say(EFFECT_DEFS[type].name+' добавлен. Настройки открыты.')};picker.append(b)});addRow.append(picker)}
+ else{const choose=document.createElement('select');choose.innerHTML='<option value="">＋ Добавить эффект…</option>'+available.map(k=>'<option value="'+k+'">'+EFFECT_DEFS[k].name+'</option>').join('');choose.onchange=()=>{if(!choose.value)return;pushHistory();effects.push(effectDefaults(choose.value));persist();drawEffectEditor(track,container,scope)};addRow.append(choose)}
+ container.append(addRow);const list=document.createElement('div');list.className='effect-chain-list';container.append(list);
+ if(!effects.length){const empty=document.createElement('p');empty.className='small';empty.textContent=scope==='master'?'Мастер-цепочка пуста. Выбери EQ LOW, EQ HIGH, COMPRESSOR или MASTER LIMITER выше.':'Цепочка эффектов пока пуста.';list.append(empty)}
+ effects.forEach((effect,index)=>{const def=EFFECT_DEFS[effect.type];if(!def)return;const card=document.createElement('section');card.className='effect-module';card.dataset.effect=effect.type;card.style.setProperty('--fx-color',def.color);
+ const head=document.createElement('div');head.className='effect-module-head';const title=document.createElement('strong');title.textContent=def.name;
+ const enabled=document.createElement('label');enabled.className='effect-enabled';const toggle=document.createElement('input');toggle.type='checkbox';toggle.checked=effect.enabled!==false;toggle.onchange=()=>{pushHistory();effect.enabled=toggle.checked;if(scope==='master'){rebuildMasterChain();updateMasterFinalStatus()}else updateLiveEffect(project.tracks.indexOf(track),effect);persist();say(def.name+' '+(effect.enabled?'включён':'обойдён'))};enabled.append(toggle,document.createTextNode(' ВКЛ'));
+ const up=document.createElement('button');up.type='button';up.textContent='↑';up.disabled=index===0;up.onclick=()=>{pushHistory();[effects[index-1],effects[index]]=[effects[index],effects[index-1]];if(scope==='master')rebuildMasterChain();persist();drawEffectEditor(track,container,scope)};
+ const down=document.createElement('button');down.type='button';down.textContent='↓';down.disabled=index===effects.length-1;down.onclick=()=>{pushHistory();[effects[index+1],effects[index]]=[effects[index],effects[index+1]];if(scope==='master')rebuildMasterChain();persist();drawEffectEditor(track,container,scope)};
+ const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.className='danger';remove.onclick=()=>{pushHistory();effects.splice(index,1);if(scope==='master'){rebuildMasterChain();updateMasterFinalStatus()}persist();drawEffectEditor(track,container,scope);say('Модуль удалён.')};
+ head.append(title,enabled,up,down,remove);card.append(head);const controls=document.createElement('div');controls.className='effect-controls';
+ def.params.forEach(([key,label,unit,min,max,step,defaultValue])=>{if(!Number.isFinite(Number(effect.params?.[key])))effect.params[key]=defaultValue;const value=Number(effect.params[key]),wrap=document.createElement('label');wrap.className='effect-param';const caption=document.createElement('span');caption.textContent=label;
+ const range=document.createElement('input');range.type='range';range.min=min;range.max=max;range.step=step;range.value=value;const numeric=document.createElement('input');numeric.type='number';numeric.min=min;numeric.max=max;numeric.step=step;numeric.value=value;const suffix=document.createElement('small');suffix.textContent=unit;let changed=false;
+ const apply=(raw,save)=>{const parsed=Number(raw);if(!Number.isFinite(parsed))return;const v=Math.max(min,Math.min(max,parsed));if(!changed){pushHistory();changed=true}effect.params[key]=v;numeric.value=String(v);range.value=String(v);if(scope==='master'){rebuildMasterChain();updateMasterFinalStatus()}else updateLiveEffect(project.tracks.indexOf(track),effect);if(save){persist();changed=false;say(def.name+' · '+label+' обновлён')}};
+ range.oninput=()=>apply(range.value,false);range.onchange=()=>{if(changed){persist();changed=false;say(def.name+' · '+label+' сохранён')}};numeric.onchange=()=>apply(numeric.value,true);wrap.append(caption,range,numeric,suffix);controls.append(wrap)});
+ card.append(controls);list.append(card)});
  if(scope==='master')updateMasterFinalStatus();
 }
-
 function openDrawer(mode,trackIndex=activeTrack){
  activeTrack=trackIndex;const t=project.tracks[trackIndex];$('fxDrawer').classList.add('open');
  $('drawerTitle').textContent=mode==='clipgain'?'CLIP GAIN · ГРОМКОСТЬ КЛИПА':mode==='automation'?'TRACK AUTOMATION':mode==='fade'?'CLIP FADES':mode==='master'?'MASTERING':mode==='mix'?'MIX VIEW':mode==='pitch'?'AUTOPITCH':mode==='cleaner'?'VOICE CLEANER':'EFFECTS · '+(t?.name||'TRACK');
