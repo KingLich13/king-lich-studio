@@ -34,7 +34,7 @@ jobs:
           cp assets/android/ic_launcher_legacy.xml android/app/src/main/res/drawable/ic_launcher_legacy.xml
           cp assets/android/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
           mkdir -p android/app/src/main/res/values
-          printf '%s\\n' '<resources><color name="kls_icon_background">#080505</color></resources>'
+          printf '%s\n' '<resources><color name="kls_icon_background">#080505</color></resources>'
 ' > android/app/src/main/res/values/kls_icon_colors.xml
           python3 - <<'PY'
           from pathlib import Path
