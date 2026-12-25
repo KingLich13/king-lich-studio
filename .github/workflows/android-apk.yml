@@ -27,6 +27,20 @@ jobs:
         run: npx cap add android
       - name: Sync app assets
         run: npx cap sync android
+      - name: Install K.L.Studio launcher icon
+        run: |
+          mkdir -p android/app/src/main/res/drawable android/app/src/main/res/mipmap-anydpi-v26
+          cp assets/android/ic_launcher_foreground.xml android/app/src/main/res/drawable/ic_launcher_foreground.xml
+          cp assets/android/ic_launcher_legacy.xml android/app/src/main/res/drawable/ic_launcher_legacy.xml
+          cp assets/android/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          mkdir -p android/app/src/main/res/values
+          printf '<resources><color name="kls_icon_background">#080505</color></resources>\\n' > android/app/src/main/res/values/kls_icon_colors.xml
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('android/app/src/main/AndroidManifest.xml')
+          s=p.read_text().replace('android:icon="@mipmap/ic_launcher"','android:icon="@drawable/ic_launcher_legacy"')
+          p.write_text(s)
+          PY
       - name: Add Android audio permissions
         run: |
           python3 - <<'PY'
