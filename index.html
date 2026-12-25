@@ -586,6 +586,23 @@ header .sub{font-size:7px}
   #tracks .trackInfo{height:94px!important;min-height:94px!important;padding:5px 6px!important}
 }
 
+
+/* Compact one-line track names: visual truncation only; stored project name remains intact */
+#tracks .trackInfo strong{
+ display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;
+ white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+ overflow-wrap:normal!important;word-break:normal!important;line-height:1.2!important;
+ max-height:none!important;-webkit-line-clamp:unset!important;
+}
+@media(max-width:900px){
+ #tracks .track,#tracks .lane{height:76px!important;min-height:76px!important}
+ #tracks .trackInfo{height:76px!important;min-height:76px!important}
+}
+@media(max-width:650px){
+ #tracks .track,#tracks .lane{height:76px!important;min-height:76px!important}
+ #tracks .trackInfo{height:76px!important;min-height:76px!important}
+}
+
 </style></head>
 <body>
 <header><div><b>KING LICH STUDIO</b><div class="sub">Твій звук — твої правила · DIGITAL AUDIO WORKSTATION</div></div><div class="header-tools"><div class="sub" id="saveState">LOCAL SESSION · ГОТОВО</div><button id="clipActionsBtn" class="icon-tool plus-tool" aria-label="Функции и операции" title="Функции и операции">＋</button><button id="studioSettingsBtn" class="icon-tool" aria-label="Настройки студии" title="Настройки студии">⚙</button></div></header>
