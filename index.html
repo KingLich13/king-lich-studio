@@ -772,6 +772,30 @@ function migrateLegacyBeat(){
  else activeTrack=0;
  return true;
 }
+function showClipActionMenu(trackIndex,clipIndex){
+ const track=project.tracks[trackIndex],clip=track?.clips?.[clipIndex];if(!clip)return;
+ selectedClip={track:trackIndex,clip:clipIndex};selectedClips=[{track:trackIndex,clip:clipIndex}];
+ document.querySelectorAll('.clip.selected').forEach(x=>x.classList.remove('selected'));
+ document.querySelector('.clip[data-track="'+trackIndex+'"][data-clip="'+clipIndex+'"]')?.classList.add('selected');
+ let modal=$('clipContextMenu');
+ if(!modal){
+  modal=document.createElement('div');modal.id='clipContextMenu';modal.className='modal';
+  modal.style.cssText='z-index:100;align-items:center;justify-content:center;padding:16px';
+  modal.addEventListener('click',e=>{
+   if(e.target===modal){modal.classList.remove('open');return}
+   const btn=e.target.closest('button[data-action]');if(!btn)return;
+   const ti=Number(modal.dataset.track),ci=Number(modal.dataset.clip),action=btn.dataset.action;
+   modal.classList.remove('open');
+   if(action==='split')splitClipAtPlayhead(ti,ci);
+   else if(action==='duplicate')duplicateClip(ti,ci);
+   else if(action==='delete')deleteClip(ti,ci);
+  });
+  document.body.append(modal);
+ }
+ modal.dataset.track=String(trackIndex);modal.dataset.clip=String(clipIndex);
+ modal.innerHTML='<div class="sheet" style="width:min(360px,100%);padding:18px;display:grid;gap:9px"><h3 style="margin:0 0 4px;font-size:15px;letter-spacing:1px">ДЕЙСТВИЯ С КЛИПОМ</h3><div style="font-size:11px;color:#aaa;margin-bottom:3px">Выбери действие для: '+String(clip.name||'Клип').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</div><button type="button" data-action="split" style="width:100%;padding:12px;text-align:left">✂ Разрезать по курсору</button><button type="button" data-action="duplicate" style="width:100%;padding:12px;text-align:left">⧉ Дублировать клип</button><button type="button" data-action="delete" class="danger" style="width:100%;padding:12px;text-align:left">⌫ Удалить клип</button><button type="button" data-action="cancel" style="width:100%;padding:10px;text-align:center">Отмена</button></div>';
+ modal.classList.add('open');
+}
 function render(){
  migrateLegacyBeat();
  $('tracks').innerHTML='<div class="playhead" id="playhead"></div>';
@@ -794,7 +818,7 @@ function render(){
   row.append(info);
   const lane=document.createElement('div');lane.className='lane';lane.dataset.track=i;
   t.clips.forEach((cl,j)=>{
-   const el=document.createElement('div');el.className='clip';el.dataset.track=i;el.dataset.clip=j;el.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();const choice=prompt('Действие с клипом: 1 — разрезать по курсору, 2 — дублировать, 3 — удалить','1');if(choice==='1')splitClipAtPlayhead(i,j);else if(choice==='2')duplicateClip(i,j);else if(choice==='3')deleteClip(i,j)};el.style.left='calc('+((cl.offset||0)*8)+'px * var(--zoom,1))';el.style.width='max(calc(24px * var(--zoom,1)),calc('+(cl.duration*8)+'px * var(--zoom,1)))';
+   const el=document.createElement('div');el.className='clip';el.dataset.track=i;el.dataset.clip=j;el.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();showClipActionMenu(i,j)};el.style.left='calc('+((cl.offset||0)*8)+'px * var(--zoom,1))';el.style.width='max(calc(24px * var(--zoom,1)),calc('+(cl.duration*8)+'px * var(--zoom,1)))';
    const title=document.createElement('div');title.textContent=cl.name;el.append(title);el.addEventListener('click',e=>{if(e.target.closest('audio,.clip-handle'))return;if(mergeMode&&mergeFirst){if(mergeFirst.track===i&&mergeFirst.clip===j){say('Выбери другой клип этой же дорожки.');return}const first=mergeFirst,second={track:i,clip:j};mergeMode=false;mergeFirst=null;mergeClips(first,second);return}selectedClip={track:i,clip:j};selectedClips=[{track:i,clip:j}];document.querySelectorAll('.clip.selected').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');say('Выбран клип: '+cl.name)});
    const wave=document.createElement('div');wave.className='wave';const peaks=cl.peaks||[],stride=Math.max(1,Math.ceil(peaks.length/96));for(let pi=0;pi<peaks.length;pi+=stride){let peak=0;for(let pj=pi;pj<Math.min(peaks.length,pi+stride);pj++)peak=Math.max(peak,Number(peaks[pj])||0);const b=document.createElement('span');b.style.height=Math.max(2,peak*24)+'px';wave.append(b)}el.append(wave);
    const audio=document.createElement('audio');audio.controls=true;audio.preload='metadata';audio.preload='none';audio.src=getClipObjectUrl(cl.data,cl.type);el.append(audio);
