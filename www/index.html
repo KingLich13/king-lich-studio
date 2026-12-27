@@ -1519,7 +1519,7 @@ function batchCopySelected(){
  selectedClips.forEach(x=>document.querySelector('.clip[data-track="'+x.track+'"][data-clip="'+x.clip+'"]')?.classList.add('selected'));
  updateSelectionActions();updateClipQuickBar();persist();say('Дублировано клипов: '+newSelection.length+' · сохранены дорожки, интервалы и взаимное расположение. Копии выделены — перетащи любую из них, чтобы двигать всю группу.');
 }
-async /* Drag a selected multi-track clip group horizontally as one arrangement. */
+/* Drag a selected multi-track clip group horizontally as one arrangement. */
 function installGroupClipDrag(){
  const host=$('tracks');if(!host||host.dataset.groupDragBound)return;host.dataset.groupDragBound='1';
  host.addEventListener('pointerdown',e=>{
@@ -1532,11 +1532,11 @@ function installGroupClipDrag(){
   const move=ev=>{if(ev.pointerId!==pid||finished)return;const delta=(ev.clientX-startX)/scale;if(Math.abs(ev.clientX-startX)>2)moved=true;if(!moved)return;ev.preventDefault();entries.forEach(x=>{if(x.el)x.el.style.left='calc('+(Math.max(0,x.start+delta)*8)+'px * var(--zoom,1))'})};
   const cleanup=()=>{host.removeEventListener('pointermove',move,true);document.removeEventListener('pointermove',move,true);document.removeEventListener('pointerup',up,true);document.removeEventListener('pointercancel',cancel,true)};
   const up=ev=>{if(ev.pointerId!==pid||finished)return;finished=true;const rawDelta=moved?(ev.clientX-startX)/scale:0,delta=Math.max(-Math.min(...entries.map(x=>x.start)),rawDelta);if(moved){pushHistory();entries.forEach(x=>x.clip.offset=x.start+delta);updateTimelineExtent();render();selectedClips=[];entries.forEach(x=>{const ti=project.tracks.indexOf(x.track),ci=x.track.clips.indexOf(x.clip);if(ti>=0&&ci>=0)selectedClips.push({track:ti,clip:ci})});selectedClip=selectedClips[0]||null;selectedClips.forEach(x=>host.querySelector('.clip[data-track="'+x.track+'"][data-clip="'+x.clip+'"]')?.classList.add('selected'));updateSelectionActions();updateClipQuickBar();persist();say('Группа из '+entries.length+' клипов перемещена без изменения расстояний между ними.')}cleanup()};
-  const cancel=ev=>{if(ev.pointerId!==pid||finished)return;finished=true;entries.forEach(x=>{if(x.el)x.el.style.left='calc('+x.start*8+'px * var(--zoom,1))'});cleanup()};
+  const cancel=ev=>{if(ev.pointerId!==pid||finished)return;finished=true;entries.forEach(x=>{if(x.el)x.el.style.left='calc('+(x.start*8)+'px * var(--zoom,1))'});cleanup()};
   document.addEventListener('pointermove',move,{capture:true,passive:false});document.addEventListener('pointerup',up,true);document.addEventListener('pointercancel',cancel,true);
  },true);
 }
-function cleanClipNoise(trackIndex,clipIndex){
+async function cleanClipNoise(trackIndex,clipIndex){
  const track=project.tracks[trackIndex],clip=track?.clips?.[clipIndex];
  if(!clip?.data){say('В этом клипе нет исходной аудиозаписи.');return}
  const button=document.querySelector('#clipContextMenu [data-action="noise"]');if(button)button.disabled=true;
