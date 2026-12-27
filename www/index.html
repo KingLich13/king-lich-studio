@@ -1475,13 +1475,57 @@ function installGroupClipDrag(){
  host.addEventListener('click',e=>{if(!skipClick)return;if(e.target.closest('.clip')){skipClick=false;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation()}},{capture:true});
  const laneAt=(x,y)=>{const node=document.elementFromPoint(x,y);return node?.closest?.('.lane')||null};
  const trackIndexForLane=lane=>{const row=lane?.closest?.('.track[data-track]');return row?Number(row.dataset.track):-1};
+ const copyComputedTree=(source,clone)=>{
+  if(!source||!clone)return;
+  try{const cs=getComputedStyle(source);for(let i=0;i<cs.length;i++){const p=cs[i];clone.style.setProperty(p,cs.getPropertyValue(p),cs.getPropertyPriority(p))}}catch(_){}
+  const a=source.children||[],b=clone.children||[];for(let i=0;i<Math.min(a.length,b.length);i++)copyComputedTree(a[i],b[i]);
+ };
  const clear=()=>{if(!active)return;document.removeEventListener('pointermove',move,true);document.removeEventListener('pointerup',up,true);document.removeEventListener('pointercancel',cancel,true);document.querySelectorAll('.lane.drop-target').forEach(n=>n.classList.remove('drop-target'));active.entries.forEach(x=>x.el?.classList.remove('group-moving'));active.ghost?.remove();document.body.classList.remove('clip-cross-dragging');active=null};
- const beginDrag=(a,mode)=>{if(a.dragging)return;a.dragging=true;a.mode=mode;a.entries.forEach(x=>x.el?.classList.add('group-moving'));const source=a.entries[0]?.el,rect=source?.getBoundingClientRect();a.grabX=rect?Math.max(0,Math.min(rect.width,a.x-rect.left)):12;a.grabY=rect?Math.max(0,Math.min(rect.height,a.y-rect.top)):12;a.ghost=source?source.cloneNode(true):document.createElement('div');a.ghost.classList.add('clip-drag-preview');a.ghost.classList.remove('selected','group-moving');a.ghost.querySelectorAll('audio,button,input').forEach(n=>n.remove());a.ghost.style.width=(rect?.width||180)+'px';a.ghost.style.height=(rect?.height||70)+'px';a.ghost.style.left=(a.x-a.grabX)+'px';a.ghost.style.top=(a.y-a.grabY)+'px';document.body.append(a.ghost);document.body.classList.add('clip-cross-dragging')};
- const move=e=>{const a=active;if(!a||e.pointerId!==a.id)return;const dx=e.clientX-a.x,dy=e.clientY-a.y,dist=Math.hypot(dx,dy);if(!a.dragging&&dist>4)beginDrag(a,Math.abs(dx)>=Math.abs(dy)*.8?'horizontal':'cross');if(!a.dragging)return;e.preventDefault();a.ghost.style.left=Math.max(0,Math.min(innerWidth-a.ghost.offsetWidth,e.clientX-a.grabX))+'px';a.ghost.style.top=Math.max(0,Math.min(innerHeight-a.ghost.offsetHeight,e.clientY-a.grabY))+'px';document.querySelectorAll('.lane.drop-target').forEach(n=>n.classList.remove('drop-target'));if(a.mode==='horizontal'){a.dest=a.startTrack;a.startLane?.classList.add('drop-target')}else{const lane=laneAt(e.clientX,e.clientY);a.dest=trackIndexForLane(lane);if(lane&&a.dest>=0)lane.classList.add('drop-target')}};
- const up=e=>{const a=active;if(!a||e.pointerId!==a.id)return;if(!a.dragging){clear();return}const lane=laneAt(e.clientX,e.clientY),dest=a.mode==='horizontal'?a.startTrack:trackIndexForLane(lane),rawDelta=(e.clientX-a.x)/(8*zoom),minOffset=Math.min(...a.entries.map(x=>x.offset)),delta=Math.max(-minOffset,rawDelta);if(dest>=0&&project.tracks[dest]){const moving=a.entries.filter(x=>project.tracks.some(t=>t.clips.includes(x.clip)));if(moving.length){pushHistory();moving.forEach(x=>{const owner=project.tracks.find(t=>t.clips.includes(x.clip));if(owner)owner.clips.splice(owner.clips.indexOf(x.clip),1)});moving.forEach(x=>{x.clip.offset=Math.max(0,x.offset+delta);project.tracks[dest].clips.push(x.clip)});project.tracks[dest].clips.sort((p,q)=>(Number(p.offset)||0)-(Number(q.offset)||0));activeTrack=dest;render();selectedClips=moving.map(x=>({track:dest,clip:project.tracks[dest].clips.indexOf(x.clip)})).filter(x=>x.clip>=0);selectedClip=selectedClips[0]||null;selectedClips.forEach(x=>host.querySelector('.clip[data-track="'+x.track+'"][data-clip="'+x.clip+'"]')?.classList.add('selected'));updateSelectionActions();updateClipQuickBar();persist();say((a.mode==='horizontal'?'Клип сдвинут по времени':'Клип перенесён по времени и дорожке')+' · клипов: '+moving.length+'.')}}else say('Отпусти клип внутри области нужной дорожки.');skipClick=true;setTimeout(()=>{skipClick=false},160);clear()};
+ const createPreview=a=>{
+  const source=a.entries[0]?.el;if(!source)return;
+  const rect=source.getBoundingClientRect(),ghost=source.cloneNode(true);
+  copyComputedTree(source,ghost);
+  ghost.classList.remove('selected','group-moving');ghost.classList.add('clip-drag-preview');
+  ghost.querySelectorAll('audio,button,input').forEach(n=>n.remove());
+  Object.assign(ghost.style,{position:'fixed',display:'block',visibility:'visible',pointerEvents:'none',zIndex:'2147483000',opacity:'.58',width:Math.max(24,rect.width)+'px',height:Math.max(24,rect.height)+'px',minWidth:'0',maxWidth:'none',left:(a.x-Math.max(0,Math.min(rect.width,a.x-rect.left)))+'px',top:(a.y-Math.max(0,Math.min(rect.height,a.y-rect.top)))+'px',right:'auto',bottom:'auto',margin:'0',transform:'none',boxSizing:'border-box',overflow:'hidden',filter:'drop-shadow(0 8px 14px #000b)',border:'2px solid #f0cc79'});
+  ghost.style.setProperty('position','fixed','important');ghost.style.setProperty('pointer-events','none','important');ghost.style.setProperty('z-index','2147483000','important');ghost.style.setProperty('opacity','.58','important');
+  a.grabX=Math.max(0,Math.min(rect.width,a.x-rect.left));a.grabY=Math.max(0,Math.min(rect.height,a.y-rect.top));a.ghost=ghost;document.body.append(ghost);
+ };
+ const beginDrag=(a,mode)=>{if(a.dragging)return;a.dragging=true;a.mode=mode;a.entries.forEach(x=>x.el?.classList.add('group-moving'));createPreview(a);document.body.classList.add('clip-cross-dragging')};
+ const move=e=>{
+  const a=active;if(!a||e.pointerId!==a.id)return;
+  const dx=e.clientX-a.x,dy=e.clientY-a.y,dist=Math.hypot(dx,dy);
+  if(!a.dragging&&dist>3)beginDrag(a,Math.abs(dx)>=Math.abs(dy)*.8?'horizontal':'cross');
+  if(!a.dragging)return;
+  e.preventDefault();
+  if(a.ghost){a.ghost.style.left=Math.max(0,Math.min(innerWidth-a.ghost.offsetWidth,e.clientX-a.grabX))+'px';a.ghost.style.top=Math.max(0,Math.min(innerHeight-a.ghost.offsetHeight,e.clientY-a.grabY))+'px'}
+  document.querySelectorAll('.lane.drop-target').forEach(n=>n.classList.remove('drop-target'));
+  if(a.mode==='horizontal'){a.dest=a.startTrack;a.startLane?.classList.add('drop-target')}
+  else{const lane=laneAt(e.clientX,e.clientY);a.dest=trackIndexForLane(lane);if(lane&&a.dest>=0)lane.classList.add('drop-target')}
+ };
+ const up=e=>{
+  const a=active;if(!a||e.pointerId!==a.id)return;
+  if(!a.dragging){clear();return}
+  const lane=laneAt(e.clientX,e.clientY),dest=a.mode==='horizontal'?a.startTrack:trackIndexForLane(lane),rawDelta=(e.clientX-a.x)/(8*zoom),minOffset=Math.min(...a.entries.map(x=>x.offset)),delta=Math.max(-minOffset,rawDelta);
+  if(dest>=0&&project.tracks[dest]){
+   const moving=a.entries.filter(x=>project.tracks.some(t=>t.clips.includes(x.clip)));
+   if(moving.length){pushHistory();moving.forEach(x=>{const owner=project.tracks.find(t=>t.clips.includes(x.clip));if(owner)owner.clips.splice(owner.clips.indexOf(x.clip),1)});moving.forEach(x=>{x.clip.offset=Math.max(0,x.offset+delta);project.tracks[dest].clips.push(x.clip)});project.tracks[dest].clips.sort((p,q)=>(Number(p.offset)||0)-(Number(q.offset)||0));activeTrack=dest;render();selectedClips=moving.map(x=>({track:dest,clip:project.tracks[dest].clips.indexOf(x.clip)})).filter(x=>x.clip>=0);selectedClip=selectedClips[0]||null;selectedClips.forEach(x=>host.querySelector('.clip[data-track="'+x.track+'"][data-clip="'+x.clip+'"]')?.classList.add('selected'));updateSelectionActions();updateClipQuickBar();persist();say((a.mode==='horizontal'?'Клип сдвинут по времени':'Клип перенесён по времени и дорожке')+' · клипов: '+moving.length+'.')}
+  }else say('Отпусти клип внутри области нужной дорожки.');
+  skipClick=true;setTimeout(()=>{skipClick=false},160);clear();
+ };
  const cancel=e=>{if(active&&e.pointerId===active.id)clear()};
  host.addEventListener('contextmenu',e=>{if(e.target.closest('.clip')){e.preventDefault();e.stopPropagation()}},true);
- host.addEventListener('pointerdown',e=>{const el=e.target.closest('.clip[data-track][data-clip]');if(!el||e.button!==0||e.target.closest('input,audio,.clip-handle,.fade-handle,.fade-readout,.clip-volume'))return;const ti=Number(el.dataset.track),ci=Number(el.dataset.clip),group=selectedClips.length>1&&selectedClips.some(x=>x.track===ti&&x.clip===ci),refs=group?selectedClips:[{track:ti,clip:ci}],entries=refs.map(x=>{const track=project.tracks[x.track],clip=track?.clips[x.clip];return track&&clip?{clip,offset:Number(clip.offset)||0,el:host.querySelector('.clip[data-track="'+x.track+'"][data-clip="'+x.clip+'"]')}:null}).filter(Boolean);if(!entries.length)return;e.stopPropagation();e.stopImmediatePropagation();active={id:e.pointerId,x:e.clientX,y:e.clientY,startTrack:ti,startLane:el.closest('.lane'),entries,dragging:false,mode:null,dest:ti,ghost:null};document.addEventListener('pointermove',move,{capture:true,passive:false});document.addEventListener('pointerup',up,true);document.addEventListener('pointercancel',cancel,true)},true);
+ host.addEventListener('pointerdown',e=>{
+  const el=e.target.closest('.clip[data-track][data-clip]');
+  if(!el||e.button!==0||e.target.closest('input,audio,.clip-handle,.fade-handle,.fade-readout,.clip-volume'))return;
+  const ti=Number(el.dataset.track),ci=Number(el.dataset.clip),group=selectedClips.length>1&&selectedClips.some(x=>x.track===ti&&x.clip===ci),refs=group?selectedClips:[{track:ti,clip:ci}];
+  const entries=refs.map(x=>{const track=project.tracks[x.track],clip=track?.clips[x.clip];return track&&clip?{clip,offset:Number(clip.offset)||0,el:host.querySelector('.clip[data-track="'+x.track+'"][data-clip="'+x.clip+'"]')}:null}).filter(Boolean);
+  if(!entries.length)return;
+  e.stopPropagation();e.stopImmediatePropagation();
+  active={id:e.pointerId,x:e.clientX,y:e.clientY,startTrack:ti,startLane:el.closest('.lane'),entries,dragging:false,mode:null,dest:ti,ghost:null,grabX:0,grabY:0};
+  try{el.setPointerCapture(e.pointerId)}catch(_){}
+  document.addEventListener('pointermove',move,{capture:true,passive:false});document.addEventListener('pointerup',up,true);document.addEventListener('pointercancel',cancel,true);
+ },true);
 }
 
 /* AutoPitch: YIN note tracking + Phaze phase-vocoder pitch shifter.
