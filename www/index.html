@@ -1654,7 +1654,7 @@ function beginRecordingPreview(track,offset,startedAt=ctx.currentTime){
 function discardRecordingPreview(clip){
  if(!clip)return;const ti=project.tracks.findIndex(t=>t.clips.includes(clip));if(ti>=0){const track=project.tracks[ti];track.clips.splice(track.clips.indexOf(clip),1);render();persist()}
 }
-let recorder=null,recordingWorklet=null,recordingSilentGain=null,recordingChunks=[],recordingSampleCount=0,recordingFirstFrame=null,recordingStartResolve=null,recordingStopResolve=null;
+let recordingWorklet=null,recordingSilentGain=null,recordingChunks=[],recordingSampleCount=0,recordingFirstFrame=null,recordingStartResolve=null,recordingStopResolve=null;
 async function createPcmRecorder(mediaStream){
  if(!ctx.audioWorklet)throw new Error('AudioWorklet недоступен в этом браузере. Нужен актуальный Chrome/Android.');
  const processorCode=`class KlsPcmCapture extends AudioWorkletProcessor{
