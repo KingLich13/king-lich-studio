@@ -1,7 +1,5 @@
 name: Build KING LICH STUDIO APK
 on:
-  push:
-    branches: [android-app]
   workflow_dispatch:
 permissions:
   contents: read
@@ -66,13 +64,9 @@ jobs:
           <?xml version="1.0" encoding="utf-8"?>
           <bitmap xmlns:android="http://schemas.android.com/apk/res/android" android:src="@drawable/ic_launcher_foreground" android:gravity="center" />
           XML
-          cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'XML'
-          <?xml version="1.0" encoding="utf-8"?>
-          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-            <background android:drawable="@drawable/ic_launcher_background"/>
-            <foreground android:drawable="@drawable/ic_launcher_foreground_bitmap"/>
-          </adaptive-icon>
-          XML
+          # Use the branded density-specific bitmap on every Android version.
+          # A broken adaptive-icon overlay previously caused Android's generic icon to appear.
+          rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
           cp assets/android/ic_launcher_background.xml android/app/src/main/res/drawable/ic_launcher_background.xml
           python3 - <<'PY'
           from pathlib import Path
@@ -82,9 +76,15 @@ jobs:
           s=re.sub(r'android:icon="[^"]+"', 'android:icon="@mipmap/ic_launcher"', s)
           s=re.sub(r'android:roundIcon="[^"]+"', 'android:roundIcon="@mipmap/ic_launcher"', s)
           if 'android:icon="@mipmap/ic_launcher"' not in s:
-              s=s.replace('<application', '<application android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"', 1)
+              s=s.replace('<application', '<application android:icon="@mipmap/ic_launcher"', 1)
+          if 'android:roundIcon="@mipmap/ic_launcher"' not in s:
+              s=s.replace('<application', '<application android:roundIcon="@mipmap/ic_launcher"', 1)
           p.write_text(s)
+          assert 'android:icon="@mipmap/ic_launcher"' in s
+          assert 'android:roundIcon="@mipmap/ic_launcher"' in s
           PY
+          test -s android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          test ! -e android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
       - name: Configure Android 12+ native launch screen
         run: |
           mkdir -p android/app/src/main/res/values-v31
