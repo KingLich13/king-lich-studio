@@ -1,9 +1,6 @@
 name: Build KING LICH STUDIO APK
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - '.kls-build-trigger'
 permissions:
   contents: read
 jobs:
