@@ -1,6 +1,9 @@
 name: Build KING LICH STUDIO APK
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - android-app
 permissions:
   contents: read
 jobs:
@@ -64,8 +67,6 @@ jobs:
           <?xml version="1.0" encoding="utf-8"?>
           <bitmap xmlns:android="http://schemas.android.com/apk/res/android" android:src="@drawable/ic_launcher_foreground" android:gravity="center" />
           XML
-          # Use the branded density-specific bitmap on every Android version.
-          # A broken adaptive-icon overlay previously caused Android's generic icon to appear.
           rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
           cp assets/android/ic_launcher_background.xml android/app/src/main/res/drawable/ic_launcher_background.xml
           python3 - <<'PY'
@@ -114,7 +115,7 @@ jobs:
           p=Path('android/app/src/main/AndroidManifest.xml')
           s=p.read_text()
           marker='<application'
-          permissions='  <uses-permission android:name="android.permission.RECORD_AUDIO" />\n  <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n'
+          permissions='  <uses-permission android:name="android.permission.RECORD_AUDIO" />\\n  <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\\n'
           if 'android.permission.RECORD_AUDIO' not in s:
               s=s.replace(marker, permissions+marker, 1)
               p.write_text(s)
