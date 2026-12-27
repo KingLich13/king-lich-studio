@@ -994,13 +994,34 @@ function makeWavePeaks(channel,bins=Math.min(8192,Math.max(512,Math.ceil(channel
  return peaks;
 }
 const waveHydrating=new WeakSet();
+async function makeWavePeaksAsync(channel){
+ const bins=Math.min(8192,Math.max(512,Math.ceil(channel.length/Math.max(1,Math.floor((ctx?.sampleRate||44100)/120)))));
+ const peaks=[],step=Math.max(1,Math.ceil(channel.length/bins)),chunkSamples=88200;
+ for(let start=0;start<channel.length;start+=step){
+  let peak=0;for(let i=start;i<Math.min(channel.length,start+step);i++)peak=Math.max(peak,Math.abs(channel[i]));peaks.push(peak);
+  if(start&&start%chunkSamples<step)await new Promise(resolve=>requestAnimationFrame(resolve));
+ }
+ return peaks;
+}
+function scheduleWaveformPersist(){
+ clearTimeout(window.__klsWavePersistTimer);
+ window.__klsWavePersistTimer=setTimeout(()=>persist(),1400);
+}
 function hydrateClipWave(ti,ci,clip){
  if(!clip?.data||!Array.isArray(clip.peaks)||clip.peaks.length>=512||waveHydrating.has(clip))return;
  waveHydrating.add(clip);
- (async()=>{try{const raw=Uint8Array.from(atob(clip.data),c=>c.charCodeAt(0));const decoded=await (await audioContext()).decodeAudioData(raw.buffer.slice(0));const latest=project.tracks[ti]?.clips[ci];if(latest!==clip)return;clip.peaks=makeWavePeaks(decoded.getChannelData(0));render();await persist()}catch(e){console.warn('Waveform detail:',e)}finally{waveHydrating.delete(clip)}})();
+ (async()=>{try{
+  const decoded=await decodeCachedAudio(clip.data);
+  if(project.tracks[ti]?.clips[ci]!==clip)return;
+  clip.peaks=await makeWavePeaksAsync(decoded.getChannelData(0));
+  if(project.tracks[ti]?.clips[ci]!==clip)return;
+  const canvas=document.querySelector('.clip[data-track="'+ti+'"][data-clip="'+ci+'"] canvas.wave');
+  if(canvas)drawClipWave(canvas,clip.peaks,Math.max(24,(Number(clip.duration)||0)*8*zoom));
+  scheduleWaveformPersist();
+ }catch(e){console.warn('Waveform detail:',e)}finally{waveHydrating.delete(clip)}})();
 }
 function drawClipWave(canvas,peaks,cssWidth=0){
- const rect=canvas.getBoundingClientRect(),dpr=Math.max(1,window.devicePixelRatio||1),w=Math.max(1,Math.floor((cssWidth||rect.width||160)*dpr)),h=Math.max(1,Math.floor(42*dpr));
+ const rect=canvas.getBoundingClientRect(),dpr=Math.max(1,window.devicePixelRatio||1),requestedWidth=Math.max(1,Math.floor((cssWidth||rect.width||160)*dpr)),w=Math.min(4096,requestedWidth),h=Math.max(1,Math.floor(42*dpr));
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
  const c=canvas.getContext('2d');if(!c)return;c.clearRect(0,0,w,h);if(!peaks?.length)return;
  const mid=h/2,step=peaks.length/w;c.strokeStyle='#e8c36d';c.lineWidth=Math.max(1,dpr*.72);c.lineCap='butt';c.beginPath();
