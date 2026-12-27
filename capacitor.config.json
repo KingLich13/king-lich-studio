@@ -1,0 +1,18 @@
+{
+  "appId": "com.kinglich.studio",
+  "appName": "K.L.Studio",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "StatusBar": {
+      "overlaysWebView": false,
+      "style": "LIGHT",
+      "backgroundColor": "#080505"
+    }
+  }
+}
