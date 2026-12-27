@@ -1623,9 +1623,9 @@ async function autoCalibrateLatency(){
  finally{try{testSource?.disconnect()}catch{}try{testStream?.getTracks().forEach(t=>t.stop())}catch{}btn.disabled=false}
 }
 async function startMeter(){await audioContext();try{stream=await navigator.mediaDevices.getUserMedia({audio:{deviceId:$('micSelect').value?{exact:$('micSelect').value}:undefined,echoCancellation:false,noiseSuppression:false,autoGainControl:false}});source=ctx.createMediaStreamSource(stream);analyser=ctx.createAnalyser();analyser.fftSize=1024;source.connect(analyser);if($('monitor').checked)source.connect(ctx.destination);const data=new Float32Array(analyser.fftSize);const tick=()=>{if(!analyser)return;analyser.getFloatTimeDomainData(data);let sum=0;for(const v of data)sum+=v*v;const rms=Math.sqrt(sum/data.length);const db=rms>0?20*Math.log10(rms):-90;$('meterBar').style.width=Math.max(0,Math.min(100,(db+60)*1.65))+'%';$('meterDb').textContent=db.toFixed(0)+' dB';raf=requestAnimationFrame(tick)};tick();return stream}catch(e){say('Не удалось открыть микрофон: '+e.message);throw e}}
-function beginRecordingPreview(track,offset){
- const clip={name:'Дубль · запись',recorded:true,recording:true,data:'',type:'audio/webm',duration:.05,offset:Math.max(0,offset||0),trimStart:0,peaks:[]};
- track.clips.push(clip);recordingPreview={track,clip,startedAt:ctx.currentTime,offset:Math.max(0,offset||0)};
+function beginRecordingPreview(track,offset,startedAt=ctx.currentTime){
+ const clip={name:'Дубль · запись',recorded:true,recording:true,data:'',type:'audio/wav',duration:.05,offset:Math.max(0,offset||0),trimStart:0,peaks:[]};
+ track.clips.push(clip);recordingPreview={track,clip,startedAt,offset:Math.max(0,offset||0)};
  render();updateTimelineExtent();
  recordingUiTimer=setInterval(()=>{
   if(!recordingPreview||recordingPreview.clip!==clip)return;
@@ -1654,7 +1654,74 @@ function beginRecordingPreview(track,offset){
 function discardRecordingPreview(clip){
  if(!clip)return;const ti=project.tracks.findIndex(t=>t.clips.includes(clip));if(ti>=0){const track=project.tracks[ti];track.clips.splice(track.clips.indexOf(clip),1);render();persist()}
 }
-async function startRecording(){if($('countIn').checked&&!countInRunning&&!countInReady){await doCountIn();countInReady=true;return startRecording()}countInReady=false;if(recorder&&recorder.state==='recording')return;if(!project.tracks.length){say('Сначала добавь вокальную дорожку.');return}const targetTrackIndex=activeTrack;if(!project.tracks[targetTrackIndex]){say('Выбранная дорожка больше не существует.');return}say('Запрашиваю микрофон…');let previewClip=null;try{const s=await startMeter();recordingTrackIndex=targetTrackIndex;const targetTrack=project.tracks[targetTrackIndex];if(playing){for(const [key,nodes] of livePlaybackNodes){if(key.startsWith(targetTrackIndex+':')){try{nodes.clipLevel.gain.cancelScheduledValues(ctx.currentTime);nodes.clipLevel.gain.setValueAtTime(0,ctx.currentTime)}catch{}}}}const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(x=>MediaRecorder.isTypeSupported(x));recorder=new MediaRecorder(s,mime?{mimeType:mime}:undefined);chunks=[];const transportStart=playing?getPlaybackPosition():playOffset;recordStart=ctx.currentTime;const clipStart=Math.max(0,transportStart);previewClip=beginRecordingPreview(targetTrack,clipStart);recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onerror=e=>say('Ошибка записи: '+(e.error?.message||'неизвестная ошибка'));recorder.onstop=async()=>{try{const blob=new Blob(chunks,{type:recorder.mimeType||'audio/webm'});if(blob.size<1500){discardRecordingPreview(previewClip);say('Запись пустая. Клип не создан. Проверь микрофон и разрешение.');return}const ab=await blob.arrayBuffer();const decoded=await ctx.decodeAudioData(ab.slice(0));const ch=decoded.getChannelData(0);let sum=0;for(let i=0;i<ch.length;i+=Math.max(1,Math.floor(ch.length/2000)))sum+=ch[i]*ch[i];const rms=Math.sqrt(sum/Math.ceil(ch.length/Math.max(1,Math.floor(ch.length/2000))));if(rms<0.001){discardRecordingPreview(previewClip);say('Сигнал слишком тихий. Пустой клип не добавлен.');return}const peaks=[];for(let i=0;i<ch.length;i+=Math.ceil(ch.length/50)){let peak=0;for(let j=i;j<Math.min(i+Math.ceil(ch.length/50),ch.length);j++)peak=Math.max(peak,Math.abs(ch[j]));peaks.push(peak)}const data=await blobToBase64(blob);cacheAudioBuffer(data,decoded);const target=project.tracks[targetTrackIndex];if(!target)throw new Error('Дорожка была удалена во время записи.');const finalClip={name:'Дубль '+(target.clips.filter(c=>c!==previewClip).length+1),recorded:true,data,type:blob.type,duration:decoded.duration,offset:Math.max(0,clipStart-(Number(project.latencyCompensationMs)||0)/1000),trimStart:0,peaks};const previewIndex=target.clips.indexOf(previewClip);if(previewIndex>=0)target.clips.splice(previewIndex,1,finalClip);else target.clips.push(finalClip);render();updateTimelineExtent();await persist();say('Новая запись сохранена · '+fmt(decoded.duration));}catch(e){discardRecordingPreview(previewClip);say('Не удалось обработать аудиозапись: '+e.message)}finally{clearInterval(recordingUiTimer);recordingUiTimer=0;recordingPreview=null;recordingTrackIndex=-1;cleanupMic()}};recorder.start(250);$('record').textContent='■ Завершить';say('ИДЁТ ЗАПИСЬ. Говори в микрофон.');}catch(e){recordingTrackIndex=-1;cleanupMic()}}
+let recorder=null,recordingWorklet=null,recordingSilentGain=null,recordingChunks=[],recordingSampleCount=0,recordingFirstFrame=null,recordingStartResolve=null,recordingStopResolve=null;
+async function createPcmRecorder(mediaStream){
+ if(!ctx.audioWorklet)throw new Error('AudioWorklet недоступен в этом браузере. Нужен актуальный Chrome/Android.');
+ const processorCode=`class KlsPcmCapture extends AudioWorkletProcessor{
+  constructor(){super();this.active=true;this.sentStart=false;this.pending=[];this.count=0;this.port.onmessage=e=>{if(e.data==='stop'){this.flush();this.active=false;this.port.postMessage({type:'stopped'});}}}
+  flush(){if(!this.count)return;const out=new Float32Array(this.count);let at=0;for(const part of this.pending){out.set(part,at);at+=part.length}const frame=currentFrame-this.count;this.port.postMessage({type:'pcm',frame,samples:out.buffer},[out.buffer]);this.pending=[];this.count=0}
+  process(inputs){if(!this.active)return false;const input=inputs[0];if(input&&input[0]&&input[0].length){const channel=input[0];if(!this.sentStart){this.sentStart=true;this.port.postMessage({type:'started',frame:currentFrame,sampleRate});}this.pending.push(new Float32Array(channel));this.count+=channel.length;if(this.count>=2048)this.flush()}return true}
+ }
+ registerProcessor('kls-pcm-capture',KlsPcmCapture);`;
+ const moduleUrl=URL.createObjectURL(new Blob([processorCode],{type:'text/javascript'}));
+ try{await ctx.audioWorklet.addModule(moduleUrl)}finally{URL.revokeObjectURL(moduleUrl)}
+ const node=new AudioWorkletNode(ctx,'kls-pcm-capture',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1],channelCount:1,channelCountMode:'explicit'});
+ const silent=ctx.createGain();silent.gain.value=0;node.connect(silent);silent.connect(ctx.destination);source.connect(node);
+ recordingChunks=[];recordingSampleCount=0;recordingFirstFrame=null;
+ const started=new Promise((resolve,reject)=>{recordingStartResolve=resolve;setTimeout(()=>reject(new Error('Аудиочасы не запустили захват микрофона.')),2500)});
+ const stopped=new Promise(resolve=>{recordingStopResolve=resolve});
+ node.port.onmessage=e=>{
+  const d=e.data||{};
+  if(d.type==='started'){recordingFirstFrame=d.frame;if(recordingStartResolve){recordingStartResolve({frame:d.frame,sampleRate:d.sampleRate});recordingStartResolve=null}}
+  else if(d.type==='pcm'&&d.samples){const block=new Float32Array(d.samples);recordingChunks.push(block);recordingSampleCount+=block.length}
+  else if(d.type==='stopped'&&recordingStopResolve){recordingStopResolve();recordingStopResolve=null}
+ };
+ recordingWorklet=node;recordingSilentGain=silent;
+ const first=await started;
+ return {first,stopped};
+}
+function makeRecordedWav(){
+ if(!recordingSampleCount)throw new Error('Микрофон не передал аудиосэмплы.');
+ const buffer=ctx.createBuffer(1,recordingSampleCount,ctx.sampleRate);const channel=buffer.getChannelData(0);let at=0,sum=0,peak=0;
+ for(const part of recordingChunks){channel.set(part,at);for(let i=0;i<part.length;i+=Math.max(1,Math.floor(part.length/2000))){const v=part[i];sum+=v*v;peak=Math.max(peak,Math.abs(v))}at+=part.length}
+ const rms=Math.sqrt(sum/Math.ceil(recordingSampleCount/Math.max(1,Math.floor(recordingSampleCount/2000))));
+ if(rms<0.001||peak<0.003)throw new Error('Сигнал слишком тихий. Пустой клип не добавлен.');
+ const peaks=[];const step=Math.max(1,Math.ceil(recordingSampleCount/1600));
+ for(let i=0;i<recordingSampleCount;i+=step){let p=0;for(let j=i;j<Math.min(recordingSampleCount,i+step);j++)p=Math.max(p,Math.abs(channel[j]));peaks.push(p)}
+ const wav=new Blob([audioBufferToWav(buffer,'16')],{type:'audio/wav'});
+ return {wav,buffer,peaks};
+}
+async function startRecording(){
+ if($('countIn').checked&&!countInRunning&&!countInReady){await doCountIn();countInReady=true;return startRecording()}
+ countInReady=false;if(recorder&&recorder.state==='recording')return;
+ if(!project.tracks.length){say('Сначала добавь вокальную дорожку.');return}
+ const targetTrackIndex=activeTrack;if(!project.tracks[targetTrackIndex]){say('Выбранная дорожка больше не существует.');return}
+ say('Запрашиваю микрофон…');let previewClip=null;
+ try{
+  const media=await startMeter();recordingTrackIndex=targetTrackIndex;
+  const targetTrack=project.tracks[targetTrackIndex];
+  if(playing){for(const [key,nodes] of livePlaybackNodes){if(key.startsWith(targetTrackIndex+':')){try{nodes.clipLevel.gain.cancelScheduledValues(ctx.currentTime);nodes.clipLevel.gain.setValueAtTime(0,ctx.currentTime)}catch{}}}}
+  const capture=await createPcmRecorder(media);
+  const captureTime=capture.first.frame/capture.first.sampleRate;
+  const transportStart=playing?playOffset+Math.max(0,captureTime-playStarted):playOffset;
+  const clipStart=Math.max(0,transportStart);
+  previewClip=beginRecordingPreview(targetTrack,clipStart,captureTime);
+  recorder={state:'recording',stop:()=>{try{recordingWorklet?.port.postMessage('stop')}catch{}}};
+  $('record').textContent='■ Завершить';say('ИДЁТ ЗАПИСЬ · захват привязан к аудиочасам.');
+  recorder.finish=async()=>{
+   try{
+    await capture.stopped;
+    const {wav,buffer,peaks}=makeRecordedWav();
+    const data=await blobToBase64(wav);cacheAudioBuffer(data,buffer);
+    const target=project.tracks[targetTrackIndex];if(!target)throw new Error('Дорожка была удалена во время записи.');
+    const finalClip={name:'Дубль '+(target.clips.filter(c=>c!==previewClip).length+1),recorded:true,data,type:'audio/wav',duration:buffer.duration,offset:Math.max(0,clipStart-(Number(project.latencyCompensationMs)||0)/1000),trimStart:0,peaks};
+    const previewIndex=target.clips.indexOf(previewClip);if(previewIndex>=0)target.clips.splice(previewIndex,1,finalClip);else target.clips.push(finalClip);
+    render();updateTimelineExtent();await persist();say('Запись с аудиочасов сохранена · '+fmt(buffer.duration));
+   }catch(e){discardRecordingPreview(previewClip);say('Не удалось сохранить запись: '+e.message)}
+   finally{clearInterval(recordingUiTimer);recordingUiTimer=0;recordingPreview=null;recordingTrackIndex=-1;recorder=null;recordingWorklet=null;recordingSilentGain=null;recordingChunks=[];recordingSampleCount=0;cleanupMic()}
+  };
+ }catch(e){recordingTrackIndex=-1;recorder=null;try{recordingWorklet?.disconnect();recordingSilentGain?.disconnect()}catch{}recordingWorklet=null;recordingSilentGain=null;cleanupMic();say('Не удалось запустить запись: '+e.message)}
+}
 
 function scheduleClipFade(param,item,duration,skip,when){
  const fi=Math.max(0,Math.min(duration,Number(item.fadeIn)||0));
@@ -1693,7 +1760,7 @@ async function doCountIn(){if(!$('countIn').checked||countInRunning)return;count
 
 function blobToBase64(blob){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=()=>rej(r.error);r.readAsDataURL(blob)})}
 function cleanupMic(){if(raf)cancelAnimationFrame(raf);raf=0;if(source){try{source.disconnect()}catch{}}if(stream)stream.getTracks().forEach(t=>t.stop());source=null;stream=null;analyser=null;$('meterBar').style.width='0';$('meterDb').textContent='— dB';$('record').textContent='● Запись'}
-function stopRecording(){if(recorder&&recorder.state==='recording'){clearInterval(recordingUiTimer);recordingUiTimer=0;const endPos=recordingPreview?recordingPreview.offset+Math.max(0,ctx.currentTime-recordingPreview.startedAt):playOffset;stop();playOffset=endPos;updatePlayhead();$('clock').textContent=fmt(playOffset);recorder.stop();say('Запись и воспроизведение остановлены. Обрабатываю аудиозапись…')}}
+function stopRecording(){if(recorder&&recorder.state==='recording'){const endPos=recordingPreview?recordingPreview.offset+Math.max(0,ctx.currentTime-recordingPreview.startedAt):playOffset;clearInterval(recordingUiTimer);recordingUiTimer=0;stop();playOffset=endPos;updatePlayhead();$('clock').textContent=fmt(playOffset);const active=recorder;active.state='stopping';active.stop();say('Запись остановлена по аудиочасам. Сохраняю PCM-аудио…');active.finish()}}
 let playStarting=false;
 async function play(){
  if(playStarting)return;
