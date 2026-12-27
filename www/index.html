@@ -855,6 +855,10 @@ html,body{width:100%;max-width:100%;overflow:hidden}body{min-height:100dvh}heade
 .marquee-box{position:fixed!important;z-index:9999;pointer-events:none}
 #marqueeSelectBtn{min-width:28px;padding:3px 7px!important;border-color:#80612f;color:#d9bd7b}
 #marqueeSelectBtn.active{background:linear-gradient(180deg,#6a4b1d,#302111);border-color:#f0c65f;color:#fff0c2;box-shadow:0 0 0 1px #f0c65f66}
+
+.clip-drag-ghost{position:fixed;z-index:10000;pointer-events:none;padding:9px 14px;border:1px solid #f0c65f;border-radius:8px;background:#21190f;color:#ffe6ae;box-shadow:0 8px 25px #000b;font-size:12px;max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lane.drop-target{outline:2px dashed #f0c65f;outline-offset:-3px;background-color:#6b512522}
+body.clip-cross-dragging{user-select:none}
 </style></head>
 <body>
 <div id="bootSplash" aria-label="KING LICH STUDIO"><img src="splash.jpg" alt="KING LICH STUDIO"></div>
@@ -1277,6 +1281,40 @@ function render(){
   t.clips.forEach((cl,j)=>{
    const el=document.createElement('div');el.className='clip'+(cl.recording?' recording-clip':'');el.dataset.track=i;el.dataset.clip=j;el.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();showClipActionMenu(i,j)};
    let holdTimer=0,holdStart=null,holdOpened=false;
+   /* Long-press drag a clip vertically to another track without changing its timeline offset. */
+   el.addEventListener('pointerdown',e=>{
+    if(cl.recording||e.button!==undefined&&e.button!==0||e.target.closest('input,audio,.clip-handle,.fade-handle'))return;
+    const touch=e.pointerType==='touch'||e.pointerType==='pen';
+    if(!touch)return;
+    const startX=e.clientX,startY=e.clientY,pid=e.pointerId;
+    let armed=false,dragging=false,ghost=null,dest=-1,done=false;
+    const cleanup=()=>{clearTimeout(timer);document.removeEventListener('pointermove',move,true);document.removeEventListener('pointerup',up,true);document.removeEventListener('pointercancel',cancel,true);ghost?.remove();document.querySelectorAll('.lane.drop-target').forEach(n=>n.classList.remove('drop-target'));};
+    const timer=setTimeout(()=>{armed=true;},360);
+    const move=ev=>{
+     if(ev.pointerId!==pid||done)return;
+     if(!dragging){
+      if(!armed){if(Math.hypot(ev.clientX-startX,ev.clientY-startY)>12)cleanup();return;}
+      dragging=true;clearTimeout(timer);pushHistory();
+      ghost=document.createElement('div');ghost.className='clip-drag-ghost';ghost.textContent=cl.name||'Аудиоклип';document.body.append(ghost);
+      document.body.classList.add('clip-cross-dragging');
+     }
+     ev.preventDefault();ghost.style.left=Math.min(innerWidth-150,Math.max(8,ev.clientX+12))+'px';ghost.style.top=Math.min(innerHeight-55,Math.max(8,ev.clientY+12))+'px';
+     document.querySelectorAll('.lane.drop-target').forEach(n=>n.classList.remove('drop-target'));
+     const under=document.elementFromPoint(ev.clientX,ev.clientY),laneUnder=under?.closest('.lane');
+     dest=laneUnder?Number(laneUnder.dataset.track):-1;
+     if(dest>=0)laneUnder.classList.add('drop-target');
+    };
+    const up=ev=>{
+     if(ev.pointerId!==pid||done)return;done=true;
+     if(dragging&&dest>=0&&dest!==i&&project.tracks[dest]){
+      const sourceTrack=project.tracks[i],targetTrack=project.tracks[dest],index=sourceTrack.clips.indexOf(cl);
+      if(index>=0){sourceTrack.clips.splice(index,1);targetTrack.clips.push(cl);targetTrack.clips.sort((a,b)=>(a.offset||0)-(b.offset||0));activeTrack=dest;selectedClip={track:dest,clip:targetTrack.clips.indexOf(cl)};selectedClips=[selectedClip];render();persist();say('Клип перенесён на дорожку «'+targetTrack.name+'». Время и обрезка сохранены.');}
+     }else if(dragging){say('Отпусти клип над другой дорожкой.');}
+     cleanup();document.body.classList.remove('clip-cross-dragging');
+    };
+    const cancel=ev=>{if(ev.pointerId!==pid)return;done=true;cleanup();document.body.classList.remove('clip-cross-dragging')};
+    document.addEventListener('pointermove',move,{capture:true,passive:false});document.addEventListener('pointerup',up,true);document.addEventListener('pointercancel',cancel,true);
+   },true);
    el.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'&&e.pointerType!=='pen')return;if(e.target.closest('input,audio,.clip-handle'))return;holdOpened=false;holdStart={x:e.clientX,y:e.clientY};clearTimeout(holdTimer);holdTimer=setTimeout(()=>{holdOpened=true;showClipActionMenu(i,j)},550)});
    el.addEventListener('pointermove',e=>{if(holdStart&&Math.hypot(e.clientX-holdStart.x,e.clientY-holdStart.y)>12){clearTimeout(holdTimer);holdStart=null}});
    ['pointerup','pointercancel','pointerleave'].forEach(type=>el.addEventListener(type,()=>{clearTimeout(holdTimer);holdStart=null}));
