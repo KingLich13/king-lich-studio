@@ -1291,7 +1291,7 @@ function render(){
    const el=document.createElement('div');el.className='clip'+(cl.recording?' recording-clip':'');el.dataset.track=i;el.dataset.clip=j;el.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();showClipActionMenu(i,j)};
    /* Long press is reserved for moving; clip actions are exposed by the bottom quick rail after a tap. */
    el.style.left='calc('+((cl.offset||0)*8)+'px * var(--zoom,1))';el.style.width='max(calc(24px * var(--zoom,1)),calc('+(cl.duration*8)+'px * var(--zoom,1)))';
-   const title=document.createElement('div');title.textContent=cl.recording?'● REC · '+fmt(cl.duration):cl.name;el.append(title);el.addEventListener('click',e=>{if(e.target.closest('audio,.clip-volume,.clip-handle'))return;if(mergeMode&&mergeFirst){if(mergeFirst.track===i&&mergeFirst.clip===j){say('Выбери другой клип этой же дорожки.');return}const first=mergeFirst,second={track:i,clip:j};mergeMode=false;mergeFirst=null;mergeClips(first,second);return}selectedClip={track:i,clip:j};selectedClips=[{track:i,clip:j}];document.querySelectorAll('.clip.selected').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');updateClipQuickBar();say('Выбран клип: '+cl.name)});
+   const title=document.createElement('div');title.textContent=cl.recording?'● REC · '+fmt(cl.duration):cl.name;el.append(title);el.addEventListener('click',e=>{if(e.target.closest('audio,.clip-volume,.clip-handle'))return;if(mergeMode&&mergeFirst){if(mergeFirst.track===i&&mergeFirst.clip===j){say('Выбери другой клип этой же дорожки.');return}const first=mergeFirst,second={track:i,clip:j};mergeMode=false;mergeFirst=null;mergeClips(first,second);return}if(selectedClips.length>1&&selectedClips.some(x=>x.track===i&&x.clip===j)){selectedClip={track:i,clip:j};updateSelectionActions();updateClipQuickBar();say('Группа клипов остаётся выделенной.')}else{selectedClip={track:i,clip:j};selectedClips=[{track:i,clip:j}];document.querySelectorAll('.clip.selected').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');updateSelectionActions();updateClipQuickBar();say('Выбран клип: '+cl.name)}});
    const wave=document.createElement('canvas');wave.className='wave';wave.setAttribute('aria-label','Детальная аудиоволна');wave.style.width='calc(100% + 12px)';wave.style.marginLeft='-6px';wave.style.marginRight='-6px';wave.style.padding='0';wave.style.display='block';wave.style.height='42px';wave.style.flex='0 0 auto';const allPeaks=cl.peaks||[],sourceDuration=Math.max(Number(cl.sourceDuration)||((Number(cl.duration)||0)+(Number(cl.trimStart)||0)+(Number(cl.trimEnd)||0)),.001),trimFrom=Math.max(0,Math.floor((Number(cl.trimStart)||0)/sourceDuration*allPeaks.length)),visibleCount=Math.max(1,Math.ceil((Number(cl.duration)||0)/sourceDuration*allPeaks.length)),peaks=allPeaks.slice(trimFrom,Math.min(allPeaks.length,trimFrom+visibleCount));el.append(wave);requestAnimationFrame(()=>{if(wave.isConnected)drawClipWave(wave,peaks)});if(peaks.length<512)hydrateClipWave(i,j,cl);
 
    ['left','right'].forEach(side=>{const h=document.createElement('i');h.className='clip-handle '+side;h.title=side==='left'?'Потяни точку вправо — обрезать начало':'Потяни точку влево — обрезать конец';h.setAttribute('role','slider');h.setAttribute('aria-label',h.title);el.append(h)});
@@ -1494,33 +1494,37 @@ function batchCopySelected(){
 /* Drag a selected multi-track clip group horizontally as one arrangement. */
 function installGroupClipDrag(){
  const host=$('tracks');if(!host||host.dataset.groupDragBound)return;host.dataset.groupDragBound='1';
- let active=null;
+ let active=null,skipClick=false;
+ host.addEventListener('click',e=>{if(!skipClick)return;if(e.target.closest('.clip')){skipClick=false;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation()}},{capture:true});
  const laneAt=(x,y)=>document.elementsFromPoint(x,y).map(n=>n.closest?.('.lane')).find(Boolean)||null;
  const clear=()=>{if(!active)return;clearTimeout(active.timer);document.removeEventListener('pointermove',move,true);document.removeEventListener('pointerup',up,true);document.removeEventListener('pointercancel',cancel,true);document.querySelectorAll('.lane.drop-target').forEach(n=>n.classList.remove('drop-target'));active.entries.forEach(x=>x.el?.classList.remove('group-moving'));active.ghost?.remove();document.body.classList.remove('clip-cross-dragging');active=null};
  const move=e=>{
   if(!active||e.pointerId!==active.id)return;
-  if(!active.dragging){if(Math.hypot(e.clientX-active.x,e.clientY-active.y)>12&&!active.armed){clear();return}if(!active.armed)return;active.dragging=true;active.entries.forEach(x=>x.el?.classList.add('group-moving'));active.ghost=document.createElement('div');active.ghost.className='clip-drag-ghost';active.ghost.textContent='Перемещение группы · '+active.entries.length+' клипа';document.body.append(active.ghost);document.body.classList.add('clip-cross-dragging')}
+  if(!active.dragging){if(Math.hypot(e.clientX-active.x,e.clientY-active.y)>12&&!active.armed){clear();return}if(!active.armed)return;active.dragging=true;active.entries.forEach(x=>x.el?.classList.add('group-moving'));active.ghost=document.createElement('div');active.ghost.className='clip-drag-ghost';active.ghost.textContent='Перемещение · '+active.entries.length+' клипа';document.body.append(active.ghost);document.body.classList.add('clip-cross-dragging')}
   e.preventDefault();active.ghost.style.left=Math.min(innerWidth-180,Math.max(8,e.clientX+12))+'px';active.ghost.style.top=Math.min(innerHeight-55,Math.max(8,e.clientY+12))+'px';
   document.querySelectorAll('.lane.drop-target').forEach(n=>n.classList.remove('drop-target'));
   const lane=laneAt(e.clientX,e.clientY);active.dest=lane?Number(lane.dataset.track):-1;if(lane)lane.classList.add('drop-target');
  };
  const up=e=>{
-  if(!active||e.pointerId!==active.id)return;
-  const a=active;if(!a.dragging){clear();return}
-  const dest=a.dest,delta=(e.clientX-a.x)/(8*zoom);
+  if(!active||e.pointerId!==active.id)return;const a=active;
+  if(!a.dragging){clear();return}
+  const dest=a.dest,rawDelta=(e.clientX-a.x)/(8*zoom),minOffset=Math.min(...a.entries.map(x=>x.offset)),delta=Math.max(-minOffset,rawDelta);
   if(dest>=0&&project.tracks[dest]){
    const moving=a.entries.filter(x=>project.tracks.some(t=>t.clips.includes(x.clip)));
-   if(moving.length){pushHistory();moving.forEach(x=>{const owner=project.tracks.find(t=>t.clips.includes(x.clip));if(owner)owner.clips.splice(owner.clips.indexOf(x.clip),1)});moving.forEach(x=>{x.clip.offset=Math.max(0,x.offset+delta);project.tracks[dest].clips.push(x.clip)});project.tracks[dest].clips.sort((x,y)=>(Number(x.offset)||0)-(Number(y.offset)||0));activeTrack=dest;render();selectedClips=moving.map(x=>({track:dest,clip:project.tracks[dest].clips.indexOf(x.clip)})).filter(x=>x.clip>=0);selectedClip=selectedClips[0]||null;selectedClips.forEach(x=>host.querySelector('.clip[data-track="'+x.track+'"][data-clip="'+x.clip+'"]')?.classList.add('selected'));updateSelectionActions();updateClipQuickBar();persist();say('Перенесено клипов: '+moving.length+' · интервалы и расстояния сохранены.')}
-  }else say('Отпусти группу над нужной дорожкой.');
-  clear();
+   if(moving.length){pushHistory();moving.forEach(x=>{const owner=project.tracks.find(t=>t.clips.includes(x.clip));if(owner)owner.clips.splice(owner.clips.indexOf(x.clip),1)});moving.forEach(x=>{x.clip.offset=Math.max(0,x.offset+delta);project.tracks[dest].clips.push(x.clip)});project.tracks[dest].clips.sort((x,y)=>(Number(x.offset)||0)-(Number(y.offset)||0));activeTrack=dest;render();selectedClips=moving.map(x=>({track:dest,clip:project.tracks[dest].clips.indexOf(x.clip)})).filter(x=>x.clip>=0);selectedClip=selectedClips[0]||null;selectedClips.forEach(x=>host.querySelector('.clip[data-track="'+x.track+'"][data-clip="'+x.clip+'"]')?.classList.add('selected'));updateSelectionActions();updateClipQuickBar();persist();say('Перемещено клипов: '+moving.length+' · дорожка и время обновлены, интервалы группы сохранены.')}
+  }else say('Отпусти клип или группу над нужной дорожкой.');
+  skipClick=true;setTimeout(()=>{skipClick=false},120);clear();
  };
  const cancel=e=>{if(active&&e.pointerId===active.id)clear()};
  host.addEventListener('pointerdown',e=>{
-  const el=e.target.closest('.clip[data-track][data-clip]');if(!el||e.button!==0||e.target.closest('input,audio,.clip-handle,.fade-handle,.fade-readout'))return;
-  const ti=Number(el.dataset.track),ci=Number(el.dataset.clip);if(!selectedClips.some(x=>x.track===ti&&x.clip===ci)||selectedClips.length<2)return;
-  const entries=selectedClips.map(x=>{const track=project.tracks[x.track],clip=track?.clips[x.clip];return track&&clip?{clip,offset:Number(clip.offset)||0,el:host.querySelector('.clip[data-track="'+x.track+'"][data-clip="'+x.clip+'"]')}:null}).filter(Boolean);if(entries.length<2)return;
-  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();active={id:e.pointerId,x:e.clientX,y:e.clientY,entries,armed:false,dragging:false,dest:ti,ghost:null};
-  active.timer=setTimeout(()=>{if(active?.id===e.pointerId){active.armed=true;say('Группа захвачена — перетащи её на другую дорожку.')}},380);
+  const el=e.target.closest('.clip[data-track][data-clip]');if(!el||e.button!==0||e.target.closest('input,audio,.clip-handle,.fade-handle,.fade-readout,.clip-volume'))return;
+  const ti=Number(el.dataset.track),ci=Number(el.dataset.clip),isInGroup=selectedClips.length>1&&selectedClips.some(x=>x.track===ti&&x.clip===ci);
+  const refs=isInGroup?selectedClips:[{track:ti,clip:ci}];
+  const entries=refs.map(x=>{const track=project.tracks[x.track],clip=track?.clips[x.clip];return track&&clip?{clip,offset:Number(clip.offset)||0,el:host.querySelector('.clip[data-track="'+x.track+'"][data-clip="'+x.clip+'"]')}:null}).filter(Boolean);
+  if(!entries.length)return;
+  e.stopPropagation();e.stopImmediatePropagation();
+  active={id:e.pointerId,x:e.clientX,y:e.clientY,entries,armed:false,dragging:false,dest:ti,ghost:null};
+  active.timer=setTimeout(()=>{if(active?.id===e.pointerId){active.armed=true;say(entries.length>1?'Группа захвачена — перетащи её на нужную дорожку.':'Клип захвачен — перетащи его на нужную дорожку.')}},380);
   document.addEventListener('pointermove',move,{capture:true,passive:false});document.addEventListener('pointerup',up,true);document.addEventListener('pointercancel',cancel,true);
  },true);
 }
