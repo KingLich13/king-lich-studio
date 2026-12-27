@@ -1787,6 +1787,7 @@ function audibleContextTime(){
  return ctx.currentTime;
 }
 function getPlaybackPosition(){
+ if(recordingPreview)return recordingPreview.offset+Math.max(0,audibleContextTime()-recordingPreview.startedAt);
  return playing&&ctx?playOffset+Math.max(0,audibleContextTime()-playStarted):playOffset;
 }
 function animatePlayhead(){
@@ -2011,7 +2012,7 @@ async function startRecording(){
     const previewIndex=target.clips.indexOf(previewClip);if(previewIndex>=0)target.clips.splice(previewIndex,1,finalClip);else target.clips.push(finalClip);
     render();updateTimelineExtent();await persist();say('Запись с аудиочасов сохранена · '+fmt(buffer.duration));
    }catch(e){discardRecordingPreview(previewClip);say('Не удалось сохранить запись: '+e.message)}
-   finally{clearInterval(recordingUiTimer);recordingUiTimer=0;recordingPreview=null;recordingTrackIndex=-1;recorder=null;recordingWorklet=null;recordingSilentGain=null;recordingChunks=[];recordingSampleCount=0;cleanupMic()}
+   finally{if(recordingPreview?.clip===previewClip){playOffset=recordingPreview.offset+Math.max(0,audibleContextTime()-recordingPreview.startedAt);playStarted=audibleContextTime()}clearInterval(recordingUiTimer);recordingUiTimer=0;recordingPreview=null;recordingTrackIndex=-1;recorder=null;recordingWorklet=null;recordingSilentGain=null;recordingChunks=[];recordingSampleCount=0;cleanupMic()}
   };
  }catch(e){recordingTrackIndex=-1;recorder=null;try{recordingWorklet?.disconnect();recordingSilentGain?.disconnect()}catch{}recordingWorklet=null;recordingSilentGain=null;cleanupMic();say('Не удалось запустить запись: '+e.message)}
 }
