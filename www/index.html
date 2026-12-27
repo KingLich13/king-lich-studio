@@ -695,6 +695,10 @@ html,body{width:100%;max-width:100%;overflow:hidden}body{min-height:100dvh}heade
 #tracks .trackInfo{position:sticky!important;left:0!important;z-index:8!important;align-self:stretch;background:#111!important;isolation:isolate;overflow:hidden;box-shadow:5px 0 12px #000b;border-right:1px solid #80663a}
 #tracks .lane{position:relative;z-index:0}
 #tracks .trackInfo::after{content:"";position:absolute;top:0;right:0;bottom:0;width:1px;background:#b18b43;pointer-events:none}
+
+/* Context quick actions: fixed bottom rail, shown only for a single selected clip. */
+#clipQuickBar{position:fixed;z-index:45;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);transform:translateX(-50%);width:min(680px,calc(100vw - 18px));display:flex;gap:6px;align-items:center;padding:8px;background:linear-gradient(110deg,#21190f,#100e0b);border:1px solid #8b6b35;border-radius:12px;box-shadow:0 8px 30px #000d;overflow-x:auto;overscroll-behavior:contain}
+#clipQuickBar[hidden]{display:none!important}#clipQuickBar .quick-label{font-size:9px;letter-spacing:.8px;color:#e4c477;white-space:nowrap;margin:0 4px}#clipQuickBar button{flex:1 0 auto;min-width:66px;padding:9px 8px;font-size:10px;white-space:nowrap;background:#2b2114;border:1px solid #68502a;color:#f5dfae;border-radius:7px}#clipQuickBar button.quick-danger{color:#ffb6a9;border-color:#75463e}@media(max-width:650px){#clipQuickBar{bottom:calc(env(safe-area-inset-bottom,0px) + 7px);gap:4px;padding:6px}#clipQuickBar button{min-width:62px;padding:9px 6px;font-size:9px}}
 </style></head>
 <body>
 <header><div><b>KING LICH STUDIO</b><div class="sub">Твій звук — твої правила · DIGITAL AUDIO WORKSTATION</div></div><div class="header-tools"><div class="sub" id="saveState">LOCAL SESSION · ГОТОВО</div><button id="clipActionsBtn" class="icon-tool plus-tool" aria-label="Функции и операции" title="Функции и операции">＋</button><button id="studioSettingsBtn" class="icon-tool" aria-label="Настройки студии" title="Настройки студии">⚙</button></div></header>
@@ -1024,7 +1028,7 @@ function migrateLegacyBeat(){
 }
 function showClipActionMenu(trackIndex,clipIndex){
  const track=project.tracks[trackIndex],clip=track?.clips?.[clipIndex];if(!clip)return;
- selectedClip={track:trackIndex,clip:clipIndex};selectedClips=[{track:trackIndex,clip:clipIndex}];
+ selectedClip={track:trackIndex,clip:clipIndex};selectedClips=[{track:trackIndex,clip:clipIndex}];updateClipQuickBar();
  document.querySelectorAll('.clip.selected').forEach(x=>x.classList.remove('selected'));
  document.querySelector('.clip[data-track="'+trackIndex+'"][data-clip="'+clipIndex+'"]')?.classList.add('selected');
  let modal=$('clipContextMenu');
@@ -1090,7 +1094,7 @@ function render(){
    el.addEventListener('pointermove',e=>{if(holdStart&&Math.hypot(e.clientX-holdStart.x,e.clientY-holdStart.y)>12){clearTimeout(holdTimer);holdStart=null}});
    ['pointerup','pointercancel','pointerleave'].forEach(type=>el.addEventListener(type,()=>{clearTimeout(holdTimer);holdStart=null}));
    el.addEventListener('click',e=>{if(holdOpened){e.preventDefault();e.stopImmediatePropagation();holdOpened=false}},true);el.style.left='calc('+((cl.offset||0)*8)+'px * var(--zoom,1))';el.style.width='max(calc(24px * var(--zoom,1)),calc('+(cl.duration*8)+'px * var(--zoom,1)))';
-   const title=document.createElement('div');title.textContent=cl.recording?'● REC · '+fmt(cl.duration):cl.name;el.append(title);el.addEventListener('click',e=>{if(e.target.closest('audio,.clip-volume,.clip-handle'))return;if(mergeMode&&mergeFirst){if(mergeFirst.track===i&&mergeFirst.clip===j){say('Выбери другой клип этой же дорожки.');return}const first=mergeFirst,second={track:i,clip:j};mergeMode=false;mergeFirst=null;mergeClips(first,second);return}selectedClip={track:i,clip:j};selectedClips=[{track:i,clip:j}];document.querySelectorAll('.clip.selected').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');say('Выбран клип: '+cl.name)});
+   const title=document.createElement('div');title.textContent=cl.recording?'● REC · '+fmt(cl.duration):cl.name;el.append(title);el.addEventListener('click',e=>{if(e.target.closest('audio,.clip-volume,.clip-handle'))return;if(mergeMode&&mergeFirst){if(mergeFirst.track===i&&mergeFirst.clip===j){say('Выбери другой клип этой же дорожки.');return}const first=mergeFirst,second={track:i,clip:j};mergeMode=false;mergeFirst=null;mergeClips(first,second);return}selectedClip={track:i,clip:j};selectedClips=[{track:i,clip:j}];document.querySelectorAll('.clip.selected').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');updateClipQuickBar();say('Выбран клип: '+cl.name)});
    const wave=document.createElement('canvas');wave.className='wave';wave.setAttribute('aria-label','Детальная аудиоволна');wave.style.width='100%';wave.style.display='block';wave.style.height='42px';const peaks=cl.peaks||[];drawClipWave(wave,peaks,Math.max(24,(Number(cl.duration)||0)*8*zoom));el.append(wave);if(peaks.length<512)hydrateClipWave(i,j,cl);
 
    ['left','right'].forEach(side=>{const h=document.createElement('i');h.className='clip-handle '+side;h.title=side==='left'?'Потяни точку вправо — обрезать начало':'Потяни точку влево — обрезать конец';h.setAttribute('role','slider');h.setAttribute('aria-label',h.title);el.append(h)});
@@ -1166,11 +1170,19 @@ function render(){
 
 
 
+function ensureClipQuickBar(){
+ let bar=$('clipQuickBar');if(bar)return bar;
+ bar=document.createElement('div');bar.id='clipQuickBar';bar.hidden=true;bar.setAttribute('aria-label','Быстрые действия с клипом');
+ bar.innerHTML='<span class="quick-label">КЛИП</span><button type="button" data-quick="trim">✂ Обрезать</button><button type="button" data-quick="split">Разделить</button><button type="button" data-quick="duplicate">Дублировать</button><button type="button" data-quick="gain">Громкость</button><button type="button" data-quick="noise">Устранить шум</button><button type="button" data-quick="delete" class="quick-danger">Удалить</button><button type="button" data-quick="close" aria-label="Скрыть панель">×</button>';
+ bar.addEventListener('click',e=>{const b=e.target.closest('button[data-quick]');if(!b||!selectedClip)return;const {track,clip}=selectedClip;const a=b.dataset.quick;if(a==='trim'){const el=document.querySelector('.clip[data-track="'+track+'"][data-clip="'+clip+'"] .clip-handle.left');el?.focus();say('Потяни левую или правую золотую точку на клипе для обрезки.')}else if(a==='split')splitClipAtPlayhead(track,clip);else if(a==='duplicate')duplicateClip(track,clip);else if(a==='gain')openDrawer('clipgain',track);else if(a==='noise')cleanClipNoise(track,clip);else if(a==='delete')deleteClip(track,clip);else if(a==='close'){bar.hidden=true}});
+ document.body.append(bar);return bar;
+}
+function updateClipQuickBar(){const bar=ensureClipQuickBar();const one=selectedClip&&selectedClips.length<=1&&!!project.tracks[selectedClip.track]?.clips[selectedClip.clip];bar.hidden=!one||$('fxDrawer')?.classList.contains('open');}
 function updateSelectionActions(){
  const bar=$('selectionActions');if(!bar)return;
  const n=selectedClips.length;bar.hidden=n===0;$('selectionCount').textContent='ВЫДЕЛЕНО: '+n+' '+(n===1?'КЛИП':'КЛИПОВ');
 }
-function clearClipSelection(){selectedClips=[];selectedClip=null;document.querySelectorAll('.clip.selected').forEach(el=>el.classList.remove('selected'));updateSelectionActions()}
+function clearClipSelection(){selectedClips=[];selectedClip=null;document.querySelectorAll('.clip.selected').forEach(el=>el.classList.remove('selected'));updateSelectionActions();updateClipQuickBar()}
 function selectedGroups(){
  const groups=new Map();selectedClips.forEach(x=>{if(!groups.has(x.track))groups.set(x.track,[]);groups.get(x.track).push(x.clip)});
  return groups;
