@@ -749,7 +749,7 @@ html,body{width:100%;max-width:100%;overflow:hidden}body{min-height:100dvh}heade
 
 /* KLS STRUCTURAL RAIL: separate header column and timeline canvas */\n:root{--kls-track-row:124px}
 .timeline-main #tracks>.playhead{left:0!important}
-.timeline{display:grid!important;grid-template-columns:136px minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;align-items:stretch!important;overflow:hidden!important;max-height:68vh!important;min-height:220px!important}
+.timeline{display:grid!important;grid-template-columns:var(--track-head,136px) minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;align-items:stretch!important;overflow:hidden!important;max-height:none!important;min-height:0!important}
 .timeline>.track-rail{grid-column:1;grid-row:1;display:flex;flex-direction:column;min-width:0;min-height:0;background:#11100e;border:1px solid #806334;z-index:5}
 .track-rail .track-rail-heading{height:30px;flex:0 0 30px;display:block;padding:0;border-bottom:1px solid #49391f;background:#11100e}
 .track-rail .track-headers-viewport{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#806334 #15120e}
@@ -757,7 +757,7 @@ html,body{width:100%;max-width:100%;overflow:hidden}body{min-height:100dvh}heade
 .track-rail .trackInfo{position:relative!important;left:auto!important;width:100%!important;min-width:0!important;max-width:none!important;min-height:0!important;box-sizing:border-box;background:#11100e!important;border:0!important;border-bottom:1px solid #30291e!important;border-right:1px solid #806334!important;box-shadow:none!important;overflow:hidden}
 .track-rail .trackInfo strong{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .track-rail .track-rail-footer{position:static!important;left:auto!important;bottom:auto!important;flex:0 0 30px;width:100%!important;min-width:0!important;height:30px!important;margin:0!important;padding:3px!important;border:0!important;border-top:1px solid #806334!important;box-shadow:none!important}
-.timeline>.timeline-main{grid-column:2;grid-row:1/4;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+.timeline>.timeline-main{grid-column:2;grid-row:1;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
 .timeline-main>.ruler{flex:0 0 30px;height:30px;overflow:hidden}
 .timeline-main>.track-lanes-viewport{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#806334 #15120e}
 .timeline-main #tracks{position:relative!important;display:block!important;min-height:100%;background:none!important}
