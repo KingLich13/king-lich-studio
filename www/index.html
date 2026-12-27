@@ -859,6 +859,14 @@ html,body{width:100%;max-width:100%;overflow:hidden}body{min-height:100dvh}heade
 .clip-drag-ghost{position:fixed;z-index:10000;pointer-events:none;padding:9px 14px;border:1px solid #f0c65f;border-radius:8px;background:#21190f;color:#ffe6ae;box-shadow:0 8px 25px #000b;font-size:12px;max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lane.drop-target{outline:2px dashed #f0c65f;outline-offset:-3px;background-color:#6b512522}
 body.clip-cross-dragging{user-select:none}
+</style><style>
+#clipQuickBar{position:relative!important;order:6;display:flex!important;flex:0 0 auto;align-items:center;gap:6px;max-width:100%;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:thin;touch-action:pan-x;padding:7px 8px calc(7px + env(safe-area-inset-bottom));background:#11100e;border:1px solid #594326;border-radius:8px}
+#clipQuickBar[hidden]{display:none!important}
+#clipQuickBar button{flex:0 0 auto;min-height:34px;padding:6px 10px;font-size:10px}
+#clipQuickBar .quick-label{flex:0 0 auto;color:#e6c77e;font-size:9px;font-weight:800}
+#tracks .clip.group-moving{opacity:.62;outline:2px solid #f0d18a}
+.lane.drop-target{outline:2px solid #d8ad4e;outline-offset:-2px;background-color:#332714!important}
+@media(max-width:650px){#clipQuickBar{position:sticky!important;bottom:0;z-index:25;gap:5px;padding:5px 6px calc(5px + env(safe-area-inset-bottom));border-radius:6px}#clipQuickBar button{font-size:9px;min-height:32px;padding:5px 8px}}
 </style></head>
 <body>
 <div id="bootSplash" aria-label="KING LICH STUDIO"><img src="splash.jpg" alt="KING LICH STUDIO"></div>
@@ -1523,17 +1531,33 @@ function batchCopySelected(){
 /* Drag a selected multi-track clip group horizontally as one arrangement. */
 function installGroupClipDrag(){
  const host=$('tracks');if(!host||host.dataset.groupDragBound)return;host.dataset.groupDragBound='1';
+ let active=null;
+ const laneAt=(x,y)=>document.elementsFromPoint(x,y).map(n=>n.closest?.('.lane')).find(Boolean)||null;
+ const clear=()=>{if(!active)return;clearTimeout(active.timer);document.removeEventListener('pointermove',move,true);document.removeEventListener('pointerup',up,true);document.removeEventListener('pointercancel',cancel,true);document.querySelectorAll('.lane.drop-target').forEach(n=>n.classList.remove('drop-target'));active.entries.forEach(x=>x.el?.classList.remove('group-moving'));active.ghost?.remove();document.body.classList.remove('clip-cross-dragging');active=null};
+ const move=e=>{
+  if(!active||e.pointerId!==active.id)return;
+  if(!active.dragging){if(Math.hypot(e.clientX-active.x,e.clientY-active.y)>12&&!active.armed){clear();return}if(!active.armed)return;active.dragging=true;active.entries.forEach(x=>x.el?.classList.add('group-moving'));active.ghost=document.createElement('div');active.ghost.className='clip-drag-ghost';active.ghost.textContent='Перемещение группы · '+active.entries.length+' клипа';document.body.append(active.ghost);document.body.classList.add('clip-cross-dragging')}
+  e.preventDefault();active.ghost.style.left=Math.min(innerWidth-180,Math.max(8,e.clientX+12))+'px';active.ghost.style.top=Math.min(innerHeight-55,Math.max(8,e.clientY+12))+'px';
+  document.querySelectorAll('.lane.drop-target').forEach(n=>n.classList.remove('drop-target'));
+  const lane=laneAt(e.clientX,e.clientY);active.dest=lane?Number(lane.dataset.track):-1;if(lane)lane.classList.add('drop-target');
+ };
+ const up=e=>{
+  if(!active||e.pointerId!==active.id)return;
+  const a=active;if(!a.dragging){clear();return}
+  const dest=a.dest,delta=(e.clientX-a.x)/(8*zoom);
+  if(dest>=0&&project.tracks[dest]){
+   const moving=a.entries.filter(x=>project.tracks.some(t=>t.clips.includes(x.clip)));
+   if(moving.length){pushHistory();moving.forEach(x=>{const owner=project.tracks.find(t=>t.clips.includes(x.clip));if(owner)owner.clips.splice(owner.clips.indexOf(x.clip),1)});moving.forEach(x=>{x.clip.offset=Math.max(0,x.offset+delta);project.tracks[dest].clips.push(x.clip)});project.tracks[dest].clips.sort((x,y)=>(Number(x.offset)||0)-(Number(y.offset)||0));activeTrack=dest;render();selectedClips=moving.map(x=>({track:dest,clip:project.tracks[dest].clips.indexOf(x.clip)})).filter(x=>x.clip>=0);selectedClip=selectedClips[0]||null;selectedClips.forEach(x=>host.querySelector('.clip[data-track="'+x.track+'"][data-clip="'+x.clip+'"]')?.classList.add('selected'));updateSelectionActions();updateClipQuickBar();persist();say('Перенесено клипов: '+moving.length+' · интервалы и расстояния сохранены.')}
+  }else say('Отпусти группу над нужной дорожкой.');
+  clear();
+ };
+ const cancel=e=>{if(active&&e.pointerId===active.id)clear()};
  host.addEventListener('pointerdown',e=>{
-  const el=e.target.closest('.clip[data-track][data-clip]');
-  if(!el||!el.classList.contains('selected')||selectedClips.length<2||e.button!==0||e.target.closest('input,audio,.clip-handle,.fade-handle,.fade-readout'))return;
-  const entries=selectedClips.map(x=>{const track=project.tracks[x.track],clip=track?.clips[x.clip];return track&&clip?{track:track,clip:clip,start:Number(clip.offset)||0,el:host.querySelector('.clip[data-track="'+x.track+'"][data-clip="'+x.clip+'"]')}:null}).filter(Boolean);
-  if(entries.length<2)return;
-  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
-  const pid=e.pointerId,startX=e.clientX,scale=Math.max(.01,8*zoom);let moved=false,finished=false;
-  const move=ev=>{if(ev.pointerId!==pid||finished)return;const delta=(ev.clientX-startX)/scale;if(Math.abs(ev.clientX-startX)>2)moved=true;if(!moved)return;ev.preventDefault();entries.forEach(x=>{if(x.el)x.el.style.left='calc('+(Math.max(0,x.start+delta)*8)+'px * var(--zoom,1))'})};
-  const cleanup=()=>{host.removeEventListener('pointermove',move,true);document.removeEventListener('pointermove',move,true);document.removeEventListener('pointerup',up,true);document.removeEventListener('pointercancel',cancel,true)};
-  const up=ev=>{if(ev.pointerId!==pid||finished)return;finished=true;const rawDelta=moved?(ev.clientX-startX)/scale:0,delta=Math.max(-Math.min(...entries.map(x=>x.start)),rawDelta);if(moved){pushHistory();entries.forEach(x=>x.clip.offset=x.start+delta);updateTimelineExtent();render();selectedClips=[];entries.forEach(x=>{const ti=project.tracks.indexOf(x.track),ci=x.track.clips.indexOf(x.clip);if(ti>=0&&ci>=0)selectedClips.push({track:ti,clip:ci})});selectedClip=selectedClips[0]||null;selectedClips.forEach(x=>host.querySelector('.clip[data-track="'+x.track+'"][data-clip="'+x.clip+'"]')?.classList.add('selected'));updateSelectionActions();updateClipQuickBar();persist();say('Группа из '+entries.length+' клипов перемещена без изменения расстояний между ними.')}cleanup()};
-  const cancel=ev=>{if(ev.pointerId!==pid||finished)return;finished=true;entries.forEach(x=>{if(x.el)x.el.style.left='calc('+(x.start*8)+'px * var(--zoom,1))'});cleanup()};
+  const el=e.target.closest('.clip[data-track][data-clip]');if(!el||e.button!==0||e.target.closest('input,audio,.clip-handle,.fade-handle,.fade-readout'))return;
+  const ti=Number(el.dataset.track),ci=Number(el.dataset.clip);if(!selectedClips.some(x=>x.track===ti&&x.clip===ci)||selectedClips.length<2)return;
+  const entries=selectedClips.map(x=>{const track=project.tracks[x.track],clip=track?.clips[x.clip];return track&&clip?{clip,offset:Number(clip.offset)||0,el:host.querySelector('.clip[data-track="'+x.track+'"][data-clip="'+x.clip+'"]')}:null}).filter(Boolean);if(entries.length<2)return;
+  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();active={id:e.pointerId,x:e.clientX,y:e.clientY,entries,armed:false,dragging:false,dest:ti,ghost:null};
+  active.timer=setTimeout(()=>{if(active?.id===e.pointerId){active.armed=true;say('Группа захвачена — перетащи её на другую дорожку.')}},380);
   document.addEventListener('pointermove',move,{capture:true,passive:false});document.addEventListener('pointerup',up,true);document.addEventListener('pointercancel',cancel,true);
  },true);
 }
