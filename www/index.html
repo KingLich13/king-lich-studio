@@ -619,6 +619,20 @@ header .sub{font-size:7px}
 }
 
 
+/* Clip the playhead and its gold grab point to the grid viewport.
+   When horizontal scrolling carries the cursor behind the fixed track headers,
+   the knob is clipped at the grid's left edge instead of drawing over them. */
+.timeline-main .track-lanes-viewport{
+ position:relative!important;
+ overflow-x:auto!important;
+ overflow-y:auto!important;
+ clip-path:inset(0)!important;
+ isolation:isolate!important;
+}
+.timeline-main #tracks>.playhead{z-index:5!important}
+.timeline-main #tracks>.playhead .playhead-handle{z-index:6!important}
+.track-headers-viewport{position:relative!important;z-index:30!important;isolation:isolate!important}
+
 /* Mobile timeline alignment: keep the playhead knob fully inside the grid
    and let the grid continue through unused track space. */
 #tracks>.playhead .playhead-handle{left:0!important}
