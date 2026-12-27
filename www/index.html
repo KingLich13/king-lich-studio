@@ -746,6 +746,27 @@ html,body{width:100%;max-width:100%;overflow:hidden}body{min-height:100dvh}heade
 #tracks .playhead{position:absolute!important;top:0!important;bottom:0!important;z-index:6!important;pointer-events:none!important;transform:none!important}
 .track-rail-footer{z-index:24!important}
 @media(min-width:651px){.timeline{--track-head:150px}}
+
+/* KLS STRUCTURAL RAIL: separate header column and timeline canvas */
+.timeline{display:grid!important;grid-template-columns:136px minmax(0,1fr)!important;grid-template-rows:auto minmax(180px,1fr) 34px!important;align-items:stretch!important;overflow:hidden!important;max-height:68vh!important;min-height:220px!important}
+.timeline>.track-rail{grid-column:1;grid-row:1/4;display:flex;flex-direction:column;min-width:0;min-height:0;background:#11100e;border:1px solid #806334;z-index:5}
+.track-rail .track-rail-heading{height:30px;flex:0 0 30px;display:flex;align-items:center;padding:0 8px;color:#c9a65f;font-size:9px;letter-spacing:.7px;border-bottom:1px solid #49391f}
+.track-rail .track-headers-viewport{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#806334 #15120e}
+.track-rail #trackHeaders{min-height:100%;width:100%}
+.track-rail .trackInfo{position:relative!important;left:auto!important;width:100%!important;min-width:0!important;max-width:none!important;min-height:116px;box-sizing:border-box;background:#11100e!important;border:0!important;border-bottom:1px solid #30291e!important;border-right:1px solid #806334!important;box-shadow:none!important;overflow:hidden}
+.track-rail .trackInfo strong{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.track-rail .track-rail-footer{position:static!important;left:auto!important;bottom:auto!important;flex:0 0 30px;width:100%!important;min-width:0!important;height:30px!important;margin:0!important;padding:3px!important;border:0!important;border-top:1px solid #806334!important;box-shadow:none!important}
+.timeline>.timeline-main{grid-column:2;grid-row:1/4;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+.timeline-main>.ruler{flex:0 0 30px;height:30px;overflow:hidden}
+.timeline-main>.track-lanes-viewport{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#806334 #15120e}
+.timeline-main #tracks{position:relative!important;display:block!important;min-height:100%;background:none!important}
+.timeline-main #tracks>.track{display:block!important;width:max-content!important;min-width:100%!important;min-height:116px;box-sizing:border-box;border-bottom:1px solid #30291e}
+.timeline-main #tracks .trackInfo{display:none!important}
+.timeline-main #tracks .lane{display:block!important;min-height:116px;box-sizing:border-box;overflow:hidden!important}
+.timeline-main #tracks>.playhead{top:0!important;bottom:0!important;z-index:20!important}
+.timeline:before,.timeline:after{display:none!important;content:none!important}
+@media(max-width:650px){.timeline{grid-template-columns:136px minmax(0,1fr)!important;max-height:68vh!important}.track-rail .trackInfo{min-height:116px}.timeline-main #tracks>.track{min-height:116px}.timeline-main #tracks .lane{min-height:116px}}
+
 </style></head>
 <body>
 <div id="bootSplash" aria-label="KING LICH STUDIO"><img src="splash.jpg" alt="KING LICH STUDIO"></div>
@@ -1928,6 +1949,56 @@ window.addEventListener('error',e=>{try{const el=document.getElementById('status
 window.addEventListener('unhandledrejection',e=>{try{const el=document.getElementById('status');if(el)el.textContent='Сбой операции: '+(e.reason?.message||String(e.reason||'ошибка'))+' · попробуй ещё раз';if(typeof persist==='function')persist()}catch{}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){try{if(typeof persist==='function')persist()}catch{}}});
 window.addEventListener('pagehide',()=>{try{if(typeof persist==='function')persist()}catch{}});
+
+/* Split the original combined rows into a fixed rail and a separate scrollable lane canvas. */
+function installStructuralTrackRail(){
+ const timeline=$('timeline');if(!timeline||timeline.dataset.railReady==='1')return;
+ const ruler=timeline.querySelector('.ruler'),tracks=$('tracks'),footer=timeline.querySelector('.track-rail-footer');
+ if(!ruler||!tracks||!footer)return;
+ const rail=document.createElement('aside');rail.className='track-rail';rail.innerHTML='<div class="track-rail-heading">ДОРОЖКИ</div><div class="track-headers-viewport"><div id="trackHeaders"></div></div>';
+ const main=document.createElement('div');main.className='timeline-main';
+ const viewport=document.createElement('div');viewport.className='track-lanes-viewport';
+ timeline.insertBefore(rail,ruler);timeline.insertBefore(main,ruler);
+ main.append(ruler,viewport);viewport.append(tracks);
+ rail.append(rail.querySelector('.track-headers-viewport'),footer);
+ const headers=rail.querySelector('#trackHeaders'),headScroll=rail.querySelector('.track-headers-viewport');
+ let syncing=false;
+ headScroll.addEventListener('scroll',()=>{if(syncing)return;syncing=true;viewport.scrollTop=headScroll.scrollTop;syncing=false},{passive:true});
+ viewport.addEventListener('scroll',()=>{if(syncing)return;syncing=true;headScroll.scrollTop=viewport.scrollTop;syncing=false},{passive:true});
+ const oldRender=render;
+ render=function(){
+  oldRender();
+  headers.innerHTML='';
+  tracks.querySelectorAll(':scope > .track').forEach(row=>{
+   const info=row.querySelector(':scope > .trackInfo');
+   if(info){info.style.minHeight=(row.offsetHeight||116)+'px';headers.append(info)}
+  });
+  tracks.querySelectorAll(':scope > .track').forEach(row=>{row.style.width='max-content';row.style.minWidth='100%';const lane=row.querySelector('.lane');if(lane){lane.style.width=Math.max(840,Number.parseFloat(lane.style.width)||840)+'px';lane.style.minWidth=lane.style.width}});
+  requestAnimationFrame(()=>{const rows=[...tracks.querySelectorAll(':scope > .track')];rows.forEach((row,i)=>{const h=Math.max(116,row.offsetHeight);const info=headers.children[i];if(info)info.style.height=h+'px';row.style.height=h+'px';const lane=row.querySelector('.lane');if(lane)lane.style.height=h+'px'})});
+ };
+ // Reorder by long-pressing a header; lane rows and headers are moved together by project order.
+ let press=null,timer=0;
+ headers.addEventListener('pointerdown',e=>{
+  const info=e.target.closest('.trackInfo');if(!info||e.target.closest('button,input,select,label'))return;
+  const index=[...headers.children].indexOf(info);if(index<0)return;
+  press={id:e.pointerId,index,y:e.clientY};timer=setTimeout(()=>{if(press?.id===e.pointerId){info.classList.add('track-dragging');say('Перетащи дорожку выше или ниже.')}},350);
+ });
+ headers.addEventListener('pointermove',e=>{
+  if(!press||press.id!==e.pointerId)return;
+  if(Math.abs(e.clientY-press.y)>8)clearTimeout(timer);
+ });
+ const finish=e=>{
+  if(!press||press.id!==e.pointerId)return;clearTimeout(timer);
+  const from=press.index,to=[...headers.children].findIndex(el=>{const r=el.getBoundingClientRect();return e.clientY>=r.top&&e.clientY<=r.bottom});
+  const wasHeld= Math.abs(e.clientY-press.y)>18;press=null;
+  if(wasHeld&&to>=0&&to!==from){pushHistory();const item=project.tracks.splice(from,1)[0];project.tracks.splice(Math.max(0,Math.min(project.tracks.length,to)),0,item);activeTrack=Math.max(0,Math.min(project.tracks.length-1,to));render();persist();say('Порядок дорожек обновлён.')}
+  headers.querySelectorAll('.track-dragging').forEach(x=>x.classList.remove('track-dragging'));
+ };
+ headers.addEventListener('pointerup',finish);headers.addEventListener('pointercancel',()=>{clearTimeout(timer);press=null});
+ timeline.dataset.railReady='1';
+}
+installStructuralTrackRail();
+
 load();window.addEventListener('load',()=>setTimeout(()=>document.getElementById('bootSplash')?.classList.add('hidden'),1200),{once:true});setTimeout(()=>document.getElementById('bootSplash')?.classList.add('hidden'),4500);$('transportBpm').textContent=($('bpm').value||95)+' BPM';if(!navigator.mediaDevices?.getUserMedia){say('Этот браузер не поддерживает запись микрофона. Открой сайт по HTTPS в современном браузере.')}
 })();
 </script></body></html>
