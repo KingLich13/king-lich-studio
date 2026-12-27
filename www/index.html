@@ -877,7 +877,7 @@ body.marquee-active{overflow:hidden!important;user-select:none!important;-webkit
 </style>
 
 <style id="kls-pointer-gesture-v4">
-#tracks>.playhead .playhead-handle{position:absolute!important;top:-9px!important;left:8px!important;right:auto!important;margin:0!important;transform:none!important;z-index:40!important}
+#tracks>.playhead .playhead-handle{position:absolute!important;top:-10px!important;left:50%!important;right:auto!important;margin:0!important;transform:translateX(-50%)!important;z-index:40!important}
 #tracks,.timeline-main .track-lanes-viewport,#tracks .clip{touch-action:none!important}
 .clip-drag-preview{position:fixed!important;display:block!important;visibility:visible!important;pointer-events:none!important;z-index:2147483647!important;opacity:.68!important;transform:none!important}
 </style>
@@ -1529,11 +1529,29 @@ function installGroupClipDrag(){
  };
  const up=e=>{
   const a=active;if(!a||e.pointerId!==a.id)return;if(!a.dragging){clear();return}
-  const lane=laneAt(e.clientX,e.clientY),dest=a.mode==='horizontal'?a.startTrack:trackIndexForLane(lane),delta=Math.max(-Math.min(...a.entries.map(x=>x.offset)),(e.clientX-a.x)/(8*zoom));
-  if(dest>=0&&project.tracks[dest]){
-   const moving=a.entries.filter(x=>project.tracks.some(t=>t.clips.includes(x.clip)));
-   if(moving.length){pushHistory();moving.forEach(x=>{const owner=project.tracks.find(t=>t.clips.includes(x.clip));if(owner)owner.clips.splice(owner.clips.indexOf(x.clip),1)});moving.forEach(x=>{x.clip.offset=Math.max(0,x.offset+delta);project.tracks[dest].clips.push(x.clip)});project.tracks[dest].clips.sort((p,q)=>(Number(p.offset)||0)-(Number(q.offset)||0));activeTrack=dest;render();selectedClips=moving.map(x=>({track:dest,clip:project.tracks[dest].clips.indexOf(x.clip)})).filter(x=>x.clip>=0);selectedClip=selectedClips[0]||null;selectedClips.forEach(x=>host.querySelector('.clip[data-track="'+x.track+'"][data-clip="'+x.clip+'"]')?.classList.add('selected'));updateSelectionActions();updateClipQuickBar();persist();say('Клипов перемещено: '+moving.length+'.')}
-  }else say('Отпусти клип внутри дорожки.');
+  const lane=laneAt(e.clientX,e.clientY),dest=a.mode==='horizontal'?a.startTrack:trackIndexForLane(lane);
+  const dt=(e.clientX-a.x)/(8*zoom),dTrack=dest-a.startTrack;
+  const moving=a.entries.filter(x=>project.tracks[x.track]?.clips.includes(x.clip));
+  const plans=moving.map(x=>({entry:x,track:x.track+dTrack,offset:Math.max(0,x.offset+dt)}));
+  const overlap=(x,y)=>{const xs=Math.max(0,Number(x.offset)||0),ys=Math.max(0,Number(y.offset)||0),xe=xs+Math.max(.001,Number(x.duration)||.001),ye=ys+Math.max(.001,Number(y.duration)||.001);return xs<ye-.0001&&ys<xe-.0001};
+  let error='';
+  if(dest<0||!project.tracks[dest])error='Отпусти клип внутри дорожки.';
+  else if(plans.some(p=>p.track<0||p.track>=project.tracks.length))error='Для переноса группы не хватает дорожек.';
+  const movingSet=new Set(moving.map(x=>x.clip));
+  if(!error)for(const p of plans){const test={...p.entry.clip,offset:p.offset};if(project.tracks[p.track].clips.some(c=>!movingSet.has(c)&&overlap(test,c))){error='Перенос отменён: целевой участок занят. Наложение клипов запрещено.';break}}
+  if(!error)for(let i=0;i<plans.length;i++)for(let j=i+1;j<plans.length;j++){if(plans[i].track===plans[j].track&&overlap({...plans[i].entry.clip,offset:plans[i].offset},{...plans[j].entry.clip,offset:plans[j].offset})){error='Перенос отменён: выбранные клипы столкнутся друг с другом.';break}}
+  if(error)say(error);
+  else if(plans.length){
+   pushHistory();
+   moving.forEach(x=>{const owner=project.tracks[x.track],ix=owner.clips.indexOf(x.clip);if(ix>=0)owner.clips.splice(ix,1)});
+   plans.forEach(p=>{p.entry.clip.offset=p.offset;project.tracks[p.track].clips.push(p.entry.clip)});
+   plans.forEach(p=>project.tracks[p.track].clips.sort((x,y)=>(Number(x.offset)||0)-(Number(y.offset)||0)));
+   activeTrack=dest;render();
+   selectedClips=plans.map(p=>({track:p.track,clip:project.tracks[p.track].clips.indexOf(p.entry.clip)})).filter(x=>x.clip>=0);
+   selectedClip=selectedClips[0]||null;
+   selectedClips.forEach(x=>host.querySelector('.clip[data-track="'+x.track+'"][data-clip="'+x.clip+'"]')?.classList.add('selected'));
+   updateSelectionActions();updateClipQuickBar();persist();say('Группа перенесена: сохранены дорожки и взаимное расположение клипов.');
+  }
   skipClick=true;setTimeout(()=>{skipClick=false},180);clear();
  };
  const cancel=e=>{if(active&&e.pointerId===active.id)clear()};
