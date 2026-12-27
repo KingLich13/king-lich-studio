@@ -1243,7 +1243,8 @@ function updateTimelineExtent(){
  set(tracks,'--grid-step',(minorStep*pxPerSec)+'px');const lanesViewport=document.querySelector('.timeline-main .track-lanes-viewport');if(lanesViewport)lanesViewport.style.setProperty('--kls-grid-step',(minorStep*pxPerSec)+'px');
  set(ruler,'width',totalWidth+'px');set(ruler,'min-width',totalWidth+'px');
  set(ruler,'grid-template-columns','repeat('+intervals+', '+(minorStep*pxPerSec)+'px)');
- ruler.innerHTML=Array.from({length:intervals},(_,i)=>{const sec=i*minorStep,isMajor=Math.abs(sec/majorStep-Math.round(sec/majorStep))<.001;const label=mode==='bars'?(isMajor?'Такт '+(Math.round(sec/majorStep)+1):''):(isMajor?fmt(sec):'');return '<span class="'+(isMajor?'major-tick':'minor-tick')+'">'+label+'</span>'}).join('');
+ const rulerLabel=sec=>{if(sec<60)return (Math.round(sec*10)/10).toFixed(Number.isInteger(sec)?0:1);const mm=Math.floor(sec/60),ss=Math.round((sec%60)*10)/10;return String(mm).padStart(2,'0')+':'+String(ss.toFixed(Number.isInteger(ss)?0:1)).padStart(2,'0')};
+ ruler.innerHTML=Array.from({length:intervals},(_,i)=>{const sec=i*minorStep,isMajor=Math.abs(sec/majorStep-Math.round(sec/majorStep))<.001;const label=mode==='bars'?(isMajor?'Такт '+(Math.round(sec/majorStep)+1):''):(isMajor?rulerLabel(sec):'');return '<span class="'+(isMajor?'major-tick':'minor-tick')+'">'+label+'</span>'}).join('');
  set(tracks,'width',totalWidth+'px');set(tracks,'min-width',totalWidth+'px');
  tracks.querySelectorAll('.track').forEach(row=>{set(row,'width',totalWidth+'px');set(row,'min-width',totalWidth+'px');set(row,'grid-template-columns',laneWidth+'px');const lane=row.querySelector('.lane');if(lane){set(lane,'width',laneWidth+'px');set(lane,'min-width',laneWidth+'px');set(lane,'background-size',(minorStep*pxPerSec)+'px 100%,100% 100%');lane.style.backgroundImage='repeating-linear-gradient(90deg,#342c20 0 1px,transparent 1px '+(minorStep*pxPerSec)+'px),repeating-linear-gradient(90deg,transparent 0 '+(majorStep*pxPerSec-1)+'px,#5a472b '+(majorStep*pxPerSec-1)+'px '+(majorStep*pxPerSec)+'px)'}});
 }
@@ -1626,7 +1627,7 @@ async function splitClipAtPlayhead(ti,ci){
    for(let ch=0;ch<buf.numberOfChannels;ch++)b.copyToChannel(buf.getChannelData(ch).slice(Math.floor(start*buf.sampleRate),Math.floor((start+duration)*buf.sampleRate)),ch);
    const src=off.createBufferSource();src.buffer=b;src.connect(off.destination);src.start();const rendered=await off.startRendering();
    const peaks=makeWavePeaks(rendered.getChannelData(0));
-   const data=blobToBase64(new Blob([audioBufferToWav(rendered)],{type:'audio/wav'}));
+   const data=await blobToBase64(new Blob([audioBufferToWav(rendered)],{type:'audio/wav'}));
    return {data,peaks,sourceDuration:rendered.duration};
   };
   const [left,right]=await Promise.all([makePart(trim,local),makePart(cut,cl.duration-local)]);
@@ -1721,7 +1722,8 @@ async function startMeter(){await audioContext();try{stream=await navigator.medi
 function beginRecordingPreview(track,offset,startedAt=ctx.currentTime){
  const clip={name:'Дубль · запись',recorded:true,recording:true,data:'',type:'audio/wav',duration:.05,offset:Math.max(0,offset||0),trimStart:0,peaks:[]};
  track.clips.push(clip);recordingPreview={track,clip,startedAt,offset:Math.max(0,offset||0)};
- render();updateTimelineExtent();
+ render();updateTimelineExtent();updatePlayhead();
+ if(recordingPreview.offset<=.001){const viewport=document.querySelector('.timeline-main .track-lanes-viewport');if(viewport)viewport.scrollLeft=0;$('timeline').scrollLeft=0}
  recordingUiTimer=setInterval(()=>{
   if(!recordingPreview||recordingPreview.clip!==clip)return;
   const elapsed=Math.max(.05,ctx.currentTime-recordingPreview.startedAt);clip.duration=elapsed;
@@ -1789,6 +1791,9 @@ function makeRecordedWav(){
 async function startRecording(){
  if($('countIn').checked&&!countInRunning&&!countInReady){await doCountIn();countInReady=true;return startRecording()}
  countInReady=false;if(recorder&&recorder.state==='recording')return;
+ const transportWasPlaying=playing;
+ const requestedTransportStart=transportWasPlaying?getPlaybackPosition():Math.max(0,Number(playOffset)||0);
+ const requestedAtContextTime=ctx?.currentTime||0;
  if(!project.tracks.length){say('Сначала добавь вокальную дорожку.');return}
  const targetTrackIndex=activeTrack;if(!project.tracks[targetTrackIndex]){say('Выбранная дорожка больше не существует.');return}
  say('Запрашиваю микрофон…');let previewClip=null;
@@ -1798,7 +1803,9 @@ async function startRecording(){
   if(playing){for(const [key,nodes] of livePlaybackNodes){if(key.startsWith(targetTrackIndex+':')){try{nodes.clipLevel.gain.cancelScheduledValues(ctx.currentTime);nodes.clipLevel.gain.setValueAtTime(0,ctx.currentTime)}catch{}}}}
   const capture=await createPcmRecorder(media);
   const captureTime=capture.first.frame/capture.first.sampleRate;
-  const transportStart=playing?playOffset+Math.max(0,captureTime-playStarted):playOffset;
+  const transportStart=transportWasPlaying
+   ? requestedTransportStart+Math.max(0,captureTime-requestedAtContextTime)
+   : requestedTransportStart;
   const clipStart=Math.max(0,transportStart);
   previewClip=beginRecordingPreview(targetTrack,clipStart,captureTime);
   recorder={state:'recording',stop:()=>{try{recordingWorklet?.port.postMessage('stop')}catch{}}};
@@ -2037,7 +2044,7 @@ $('showTimeline').onclick=()=>{$('timeline').hidden=false;$('lyricsPanel').hidde
 $('bpm').onchange=()=>{$('transportBpm').textContent=$('bpm').value+' BPM';project.bpm=Number($('bpm').value);updateTimelineExtent();persist()};$('meter').onchange=()=>{project.meter=$('meter').value;const hint=$('transportHint');if(hint)hint.textContent='Единый транспорт проекта · '+$('meter').value;updateTimelineExtent();persist()};$('latencyCompensation').value=String(project.latencyCompensationMs||0);$('latencyCompensation').onchange=()=>{const v=Math.max(0,Math.min(500,Number($('latencyCompensation').value)||0));$('latencyCompensation').value=String(v);project.latencyCompensationMs=v;persist();say('Компенсация задержки сохранена: '+v+' мс.')};
 $('projectKey').onchange=()=>{project.key=$('projectKey').value;persist()};
 $('masterVolume').oninput=()=>{if(ctx&&masterGain)masterGain.gain.value=Number($('masterVolume').value)};
-$('returnStart').onclick=()=>{stop();$('clock').textContent='00:00.0';$('timeline').scrollLeft=0};
+$('returnStart').onclick=()=>{stop();$('clock').textContent='00:00.0';$('timeline').scrollLeft=0;const viewport=document.querySelector('.timeline-main .track-lanes-viewport');if(viewport)viewport.scrollLeft=0;updatePlayhead()};
 $('backLibrary').onclick=openProjectLibrary;$('closeLibrary').onclick=()=>$('libraryModal').classList.remove('open');
 $('tracks').addEventListener('contextmenu',e=>{if(e.target.closest('.clip')){e.preventDefault();const el=e.target.closest('.clip');const ti=Number(el.dataset.track),ci=Number(el.dataset.clip);if(project.tracks[ti]?.clips[ci]&&confirm('Разрезать клип в его текущей позиции?'))say('Для точного разрезания сначала установи курсор воспроизведения на нужную позицию.')}});
 $('timeline').addEventListener('contextmenu',e=>{if(e.target.closest('.ruler')){e.preventDefault();const r=$('timeline').querySelector('.ruler');const mode=r.dataset.mode==='time'?'bars':'time';r.dataset.mode=mode;updateTimelineExtent();}});
