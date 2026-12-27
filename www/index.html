@@ -804,6 +804,44 @@ html,body{width:100%;max-width:100%;overflow:hidden}body{min-height:100dvh}heade
  .timeline-meter-footer #meterDb{min-width:30px!important}
 }
 
+
+/* Compact track cards: restore original row height and fit every control inside. */
+:root{--kls-track-row:76px}
+.timeline{grid-template-columns:136px minmax(0,1fr)!important}
+.track-rail .trackInfo{
+ display:flex!important;flex-direction:column!important;justify-content:center!important;
+ gap:2px!important;padding:4px 5px!important;min-height:76px!important;height:76px!important;
+ overflow:hidden!important;box-sizing:border-box!important
+}
+.track-rail .track-name-row{flex:0 0 12px!important;min-height:12px!important;max-width:100%!important}
+.track-rail .trackInfo strong{display:block!important;font-size:9px!important;line-height:12px!important;
+ margin:0!important;max-width:100%!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+.track-rail .trackInfo>.small{display:block!important;font-size:7px!important;line-height:9px!important;
+ height:9px!important;margin:0!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+.track-rail .track-toggles{display:flex!important;flex:0 0 18px!important;min-height:18px!important;
+ height:18px!important;align-items:center!important;gap:1px!important;flex-wrap:nowrap!important;margin:0!important}
+.track-rail .track-toggles button{flex:0 0 auto!important;height:17px!important;min-height:17px!important;
+ min-width:0!important;margin:0!important;padding:1px 3px!important;font-size:7px!important;
+ line-height:13px!important;border-radius:3px!important;white-space:nowrap!important}
+.track-rail .track-toggles button:nth-child(1),
+.track-rail .track-toggles button:nth-child(2),
+.track-rail .track-toggles button:nth-child(5),
+.track-rail .track-toggles button:nth-child(6){padding-left:2px!important;padding-right:2px!important}
+.track-rail .track-mix{display:grid!important;grid-template-columns:1fr 1fr!important;gap:4px!important;
+ min-height:16px!important;height:16px!important;margin:0!important;align-items:center!important}
+.track-rail .track-mix label{display:flex!important;flex-direction:row!important;align-items:center!important;
+ gap:2px!important;min-width:0!important;font-size:7px!important;line-height:10px!important;white-space:nowrap!important}
+.track-rail .track-mix input{display:block!important;flex:1 1 auto!important;width:1px!important;min-width:0!important;
+ height:8px!important;margin:0!important;padding:0!important}
+.timeline-main #tracks>.track,.timeline-main #tracks .lane{min-height:76px!important;height:76px!important}
+.timeline-main #tracks .clip{top:7px!important;height:60px!important}
+@media(max-width:650px){
+ :root{--kls-track-row:76px}
+ .timeline{grid-template-columns:136px minmax(0,1fr)!important}
+ .track-rail .trackInfo{min-height:76px!important;height:76px!important;padding:4px 5px!important;gap:2px!important}
+ .timeline-main #tracks>.track,.timeline-main #tracks .lane{min-height:76px!important;height:76px!important}
+}
+
 </style></head>
 <body>
 <div id="bootSplash" aria-label="KING LICH STUDIO"><img src="splash.jpg" alt="KING LICH STUDIO"></div>
@@ -1211,7 +1249,8 @@ function render(){
   const tools=document.createElement('div');tools.className='track-tools';
   const auto=document.createElement('button');auto.className='fx-open';auto.textContent='AUTO';auto.onclick=()=>openDrawer('automation',i);tools.append(auto);
   const mon=document.createElement('button');mon.className='monitor-toggle';mon.textContent=t.monitor?'MON ✓':'MON';mon.onclick=()=>{t.monitor=!t.monitor;render();persist();say('Мониторинг входа '+(t.monitor?'включён':'выключен'))};tools.append(mon);
-  info.append(tools);
+  toggles.append(auto,mon);
+  tools.remove();
   row.append(info);
   const lane=document.createElement('div');lane.className='lane';lane.dataset.track=i;
   t.clips.forEach((cl,j)=>{
