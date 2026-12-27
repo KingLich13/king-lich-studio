@@ -210,8 +210,8 @@ header .sub{font-size:8px;letter-spacing:.7px}
 .track-tools .menu-open{color:#d8c28e}
 #tracks .trackInfo strong{max-width:100%}
 .clip{touch-action:pan-y;user-select:none}
-.clip .clip-handle{position:absolute;top:auto;bottom:-6px;width:16px;height:16px;border-radius:50%;background:#d8b45e;border:2px solid #ffe6a5;box-shadow:0 0 8px #000d,0 0 5px #f0c96b;z-index:12;touch-action:none;cursor:ew-resize}
-.clip .clip-handle.left{left:-6px}.clip .clip-handle.right{right:-6px}
+.clip .clip-handle{position:absolute;top:auto;bottom:3px;width:13px;height:13px;border-radius:50%;background:#d8b45e;border:2px solid #ffe6a5;box-shadow:0 0 8px #000d,0 0 5px #f0c96b;z-index:12;touch-action:none;cursor:ew-resize}
+.clip .clip-handle.left{left:3px}.clip .clip-handle.right{right:3px}
 .clip .clip-handle:active{transform:scale(1.12);background:#ffe2a0}
 .clip.selected{outline:2px solid #f2d58b;outline-offset:1px}
 .playhead{position:absolute;top:29px;bottom:0;width:1px;background:#fff0b3;box-shadow:0 0 7px #f4d68b;z-index:5;pointer-events:none;left:150px}
@@ -1359,7 +1359,7 @@ function preloadProjectAudio(){
  // Decode the main beat during idle time so the first Play tap is not blocked by a cold decode.
  const beatClips=[];(project?.tracks||[]).forEach(t=>{if(String(t.type||'').toLowerCase()==='beat'||/^beat\s*[·:-]/i.test(t.name||''))(t.clips||[]).forEach(c=>{if(c.data)beatClips.push(c)})});
  const prime=()=>beatClips.forEach(c=>{if(!audioBufferCache.has(c.data))decodeCachedAudio(c.data).catch(e=>console.warn('Beat preload:',e))});
- if(typeof requestIdleCallback==='function')requestIdleCallback(prime,{timeout:1200});else setTimeout(prime,250);
+ setTimeout(prime,0);
  }
 async function refreshMic(){try{await navigator.mediaDevices.getUserMedia({audio:true}).then(s=>s.getTracks().forEach(t=>t.stop()));const devices=await navigator.mediaDevices.enumerateDevices();const list=devices.filter(d=>d.kind==='audioinput');$('micSelect').innerHTML='';list.forEach((d,i)=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||'Микрофон '+(i+1);$('micSelect').append(o)});say(list.length?'Микрофоны доступны. Выбери нужный вход.':'Микрофон не найден.');}catch(e){say('Нет доступа к микрофону: '+e.message)}}
 async function autoCalibrateLatency(){
