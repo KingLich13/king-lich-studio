@@ -1501,6 +1501,22 @@ function batchCopySelected(){
  selectedClips.forEach(x=>document.querySelector('.clip[data-track="'+x.track+'"][data-clip="'+x.clip+'"]')?.classList.add('selected'));
  updateSelectionActions();updateClipQuickBar();persist();say('Дублировано клипов: '+newSelection.length+' · сохранены дорожки, интервалы и взаимное расположение. Копии выделены — перетащи любую из них, чтобы двигать всю группу.');
 }
+/* Preserve uncovered audio on an occupied destination clip when a shorter clip is dropped over it. */
+async function makeClipRangePart(clip,from,duration,newOffset,suffix){
+ const raw=Uint8Array.from(atob(clip.data),c=>c.charCodeAt(0));
+ const decoded=await (await audioContext()).decodeAudioData(raw.buffer.slice(0));
+ const sourceStart=Math.max(0,Number(clip.trimStart)||0)+from;
+ const length=Math.max(1,Math.ceil(duration*decoded.sampleRate));
+ const off=new OfflineAudioContext(decoded.numberOfChannels,length,decoded.sampleRate);
+ const part=off.createBuffer(decoded.numberOfChannels,length,decoded.sampleRate);
+ for(let ch=0;ch<decoded.numberOfChannels;ch++){
+  const data=decoded.getChannelData(ch),start=Math.min(data.length,Math.floor(sourceStart*decoded.sampleRate));
+  part.copyToChannel(data.slice(start,Math.min(data.length,start+length)),ch);
+ }
+ const src=off.createBufferSource();src.buffer=part;src.connect(off.destination);src.start();
+ const rendered=await off.startRendering();
+ return {...clip,name:(clip.name||'Клип')+suffix,data:await blobToBase64(new Blob([audioBufferToWav(rendered)],{type:'audio/wav'})),type:'audio/wav',offset:newOffset,duration:rendered.duration,trimStart:0,trimEnd:0,sourceDuration:rendered.duration,peaks:makeWavePeaks(rendered.getChannelData(0)),fadeIn:0,fadeOut:0};
+}
 /* Drag a selected multi-track clip group horizontally as one arrangement. */
 function installGroupClipDrag(){
  const host=$('tracks');if(!host||host.dataset.groupDragBoundV2)return;host.dataset.groupDragBoundV2='1';
@@ -1527,7 +1543,7 @@ function installGroupClipDrag(){
   document.querySelectorAll('.lane.drop-target').forEach(n=>n.classList.remove('drop-target'));
   if(a.mode==='horizontal'){a.dest=a.startTrack;a.startLane?.classList.add('drop-target')}else{const lane=laneAt(e.clientX,e.clientY);a.dest=trackIndexForLane(lane);if(lane&&a.dest>=0)lane.classList.add('drop-target')}
  };
- const up=e=>{
+ const up=async e=>{
   const a=active;if(!a||e.pointerId!==a.id)return;if(!a.dragging){clear();return}
   const lane=laneAt(e.clientX,e.clientY),dest=a.mode==='horizontal'?a.startTrack:trackIndexForLane(lane);
   const dt=(e.clientX-a.x)/(8*zoom),dTrack=dest-a.startTrack;
@@ -1548,9 +1564,20 @@ function installGroupClipDrag(){
   }
   if(error)say(error);
   else if(plans.length){
+   const preserved=[];
+   for(const original of replaceSet){
+    const owner=project.tracks.find(t=>t.clips.includes(original));if(!owner)continue;
+    const ti=project.tracks.indexOf(owner),start=Math.max(0,Number(original.offset)||0),end=start+Math.max(.001,Number(original.duration)||.001);
+    const cuts=plans.filter(p=>p.track===ti&&overlap(original,{offset:p.offset,duration:p.entry.clip.duration})).map(p=>[Math.max(start,p.offset),Math.min(end,p.offset+Math.max(.001,Number(p.entry.clip.duration)||.001))]).sort((x,y)=>x[0]-y[0]);
+    const merged=[];for(const cut of cuts){const last=merged[merged.length-1];if(last&&cut[0]<=last[1]+.0001)last[1]=Math.max(last[1],cut[1]);else merged.push([...cut])}
+    let cursor=start,partNo=0;
+    for(const cut of merged){if(cut[0]-cursor>.02){preserved.push({track:ti,clip:await makeClipRangePart(original,cursor-start,cut[0]-cursor,cursor,' · сохранённое '+(++partNo))})}cursor=Math.max(cursor,cut[1])}
+    if(end-cursor>.02)preserved.push({track:ti,clip:await makeClipRangePart(original,cursor-start,end-cursor,cursor,' · сохранённое '+(++partNo))});
+   }
    pushHistory();
    moving.forEach(x=>{const owner=project.tracks[x.track],ix=owner.clips.indexOf(x.clip);if(ix>=0)owner.clips.splice(ix,1)});
    replaceSet.forEach(c=>{project.tracks.forEach(t=>{const ix=t.clips.indexOf(c);if(ix>=0)t.clips.splice(ix,1)})});
+   preserved.forEach(p=>project.tracks[p.track].clips.push(p.clip));
    plans.forEach(p=>{p.entry.clip.offset=p.offset;project.tracks[p.track].clips.push(p.entry.clip)});
    plans.forEach(p=>project.tracks[p.track].clips.sort((x,y)=>(Number(x.offset)||0)-(Number(y.offset)||0)));
    activeTrack=dest;render();
