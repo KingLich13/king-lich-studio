@@ -1,7 +1,5 @@
 name: Build KING LICH STUDIO APK
 on:
-  push:
-    branches: [android-app]
   workflow_dispatch:
 permissions:
   contents: read
