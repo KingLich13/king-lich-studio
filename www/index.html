@@ -1172,12 +1172,12 @@ function hydrateClipWave(ti,ci,clip){
   const count=Math.max(1,Math.ceil((Number(clip.duration)||0)/clip.sourceDuration*clip.peaks.length));
   const visible=clip.peaks.slice(from,Math.min(clip.peaks.length,from+count));
   const canvas=document.querySelector('.clip[data-track="'+ti+'"][data-clip="'+ci+'"] canvas.wave');
-  if(canvas)drawClipWave(canvas,visible,Math.max(24,(Number(clip.duration)||0)*8*zoom));
+  if(canvas)drawClipWave(canvas,visible);
   scheduleWaveformPersist();
  }catch(e){console.warn('Waveform detail:',e)}finally{waveHydrating.delete(clip)}})();
 }
 function drawClipWave(canvas,peaks,cssWidth=0){
- const rect=canvas.getBoundingClientRect(),dpr=Math.max(1,window.devicePixelRatio||1),requestedWidth=Math.max(1,Math.floor((cssWidth||rect.width||160)*dpr)),w=Math.min(4096,requestedWidth),h=Math.max(1,Math.floor(42*dpr));
+ const rect=canvas.getBoundingClientRect(),dpr=Math.max(1,window.devicePixelRatio||1),measuredWidth=rect.width||cssWidth||160,requestedWidth=Math.max(1,Math.floor(measuredWidth*dpr)),w=Math.min(8192,requestedWidth),h=Math.max(1,Math.floor(42*dpr));
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
  const c=canvas.getContext('2d');if(!c)return;c.clearRect(0,0,w,h);if(!peaks?.length)return;
  const mid=h/2,step=peaks.length/w;c.strokeStyle='#e8c36d';c.lineWidth=Math.max(1,dpr*.72);c.lineCap='butt';c.beginPath();
@@ -1277,7 +1277,7 @@ function render(){
    ['pointerup','pointercancel','pointerleave'].forEach(type=>el.addEventListener(type,()=>{clearTimeout(holdTimer);holdStart=null}));
    el.addEventListener('click',e=>{if(holdOpened){e.preventDefault();e.stopImmediatePropagation();holdOpened=false}},true);el.style.left='calc('+((cl.offset||0)*8)+'px * var(--zoom,1))';el.style.width='max(calc(24px * var(--zoom,1)),calc('+(cl.duration*8)+'px * var(--zoom,1)))';
    const title=document.createElement('div');title.textContent=cl.recording?'● REC · '+fmt(cl.duration):cl.name;el.append(title);el.addEventListener('click',e=>{if(e.target.closest('audio,.clip-volume,.clip-handle'))return;if(mergeMode&&mergeFirst){if(mergeFirst.track===i&&mergeFirst.clip===j){say('Выбери другой клип этой же дорожки.');return}const first=mergeFirst,second={track:i,clip:j};mergeMode=false;mergeFirst=null;mergeClips(first,second);return}selectedClip={track:i,clip:j};selectedClips=[{track:i,clip:j}];document.querySelectorAll('.clip.selected').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');updateClipQuickBar();say('Выбран клип: '+cl.name)});
-   const wave=document.createElement('canvas');wave.className='wave';wave.setAttribute('aria-label','Детальная аудиоволна');wave.style.width='100%';wave.style.display='block';wave.style.height='42px';const allPeaks=cl.peaks||[],sourceDuration=Math.max(Number(cl.sourceDuration)||((Number(cl.duration)||0)+(Number(cl.trimStart)||0)+(Number(cl.trimEnd)||0)),.001),trimFrom=Math.max(0,Math.floor((Number(cl.trimStart)||0)/sourceDuration*allPeaks.length)),visibleCount=Math.max(1,Math.ceil((Number(cl.duration)||0)/sourceDuration*allPeaks.length)),peaks=allPeaks.slice(trimFrom,Math.min(allPeaks.length,trimFrom+visibleCount));drawClipWave(wave,peaks,Math.max(24,(Number(cl.duration)||0)*8*zoom));el.append(wave);if(peaks.length<512)hydrateClipWave(i,j,cl);
+   const wave=document.createElement('canvas');wave.className='wave';wave.setAttribute('aria-label','Детальная аудиоволна');wave.style.width='calc(100% + 12px)';wave.style.marginLeft='-6px';wave.style.marginRight='-6px';wave.style.padding='0';wave.style.display='block';wave.style.height='42px';wave.style.flex='0 0 auto';const allPeaks=cl.peaks||[],sourceDuration=Math.max(Number(cl.sourceDuration)||((Number(cl.duration)||0)+(Number(cl.trimStart)||0)+(Number(cl.trimEnd)||0)),.001),trimFrom=Math.max(0,Math.floor((Number(cl.trimStart)||0)/sourceDuration*allPeaks.length)),visibleCount=Math.max(1,Math.ceil((Number(cl.duration)||0)/sourceDuration*allPeaks.length)),peaks=allPeaks.slice(trimFrom,Math.min(allPeaks.length,trimFrom+visibleCount));el.append(wave);requestAnimationFrame(()=>{if(wave.isConnected)drawClipWave(wave,peaks)});if(peaks.length<512)hydrateClipWave(i,j,cl);
 
    ['left','right'].forEach(side=>{const h=document.createElement('i');h.className='clip-handle '+side;h.title=side==='left'?'Потяни точку вправо — обрезать начало':'Потяни точку влево — обрезать конец';h.setAttribute('role','slider');h.setAttribute('aria-label',h.title);el.append(h)});
    cl.fadeIn=Number(cl.fadeIn)||0;cl.fadeOut=Number(cl.fadeOut)||0;
