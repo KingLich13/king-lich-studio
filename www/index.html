@@ -891,7 +891,7 @@ body.clip-cross-dragging{user-select:none}
 
 <div class="view-switch"><button id="showTimeline" class="active">ТАЙМЛАЙН</button><button id="showLyrics">ТЕКСТ ПЕСНИ</button></div><section id="lyricsPanel" class="lyrics-panel" hidden><div class="lyrics-head"><strong>ТЕКСТ ПЕСНИ</strong><span class="small">Прокручивай текст во время записи и воспроизведения</span></div><textarea id="lyricsText" spellcheck="false" placeholder="Вставь сюда текст песни…\n\nКуплет 1…\n\nПрипев…"></textarea><div class="small" id="lyricsSaveState">Текст сохраняется внутри проекта автоматически.</div></section><p class="small">Реальная запись с микрофона · локальное сохранение · без облачной регистрации.</p>
 </main>
-<div class="modal" id="studioSettingsModal"><div class="sheet studio-settings-sheet"><div class="modal-title-row"><h3>⚙ НАСТРОЙКИ СТУДИИ</h3><button id="closeStudioSettings">✕</button></div><div class="settings-grid"><label>Темп (BPM)<input id="bpm" type="number" min="40" max="240" value="95"></label><label>Размер такта<select id="meter"><option>4/4</option><option>3/4</option><option>6/8</option><option>5/4</option></select></label><label>Тональность<select id="projectKey"><option>C</option><option>C#</option><option>D</option><option>D#</option><option>E</option><option>F</option><option>F#</option><option>G</option><option>G#</option><option>A</option><option>A#</option><option>B</option></select></label><label>Микрофон<select id="micSelect"><option value="">Сначала разрешить доступ</option></select></label></div><div class="settings-row"><label><input id="metronome" type="checkbox"> Метроном</label><label><input id="countIn" type="checkbox"> Отсчёт перед записью</label></div><div class="settings-row"><button id="refreshMic">Обновить аудиоустройства</button><label>Мониторинг <input id="monitor" type="checkbox"></label></div><div class="settings-grid"><label>Компенсация задержки (мс)<input id="latencyCompensation" type="number" min="0" max="500" step="1" value="0"></label><div class="latency-calibration"><button id="autoCalibrateLatency" type="button">⏱ Автокалибровка</button><span id="latencyCalibrationStatus" class="small">Автоматически измерить задержку через тестовый сигнал и выбранный микрофон.</span><p class="small">Для теста включи звук через динамики, не через наушники: микрофон должен услышать тестовые импульсы. После измерения можно вручную уточнить значение.</p></div></div><div class="modal-actions"><button id="closeStudioSettingsDone">Готово</button></div></div></div><div class="modal" id="clipActionsModal"><div class="sheet clip-actions-sheet"><div class="modal-title-row"><h3>＋ ОПЕРАЦИИ</h3><button id="closeClipActions">✕</button></div><div class="clip-action-grid"><button id="splitClipBtn">Разрезать</button><button id="duplicateClipBtn">Дубль</button><button id="deleteClipBtn">Удалить клип</button><button id="fadeClipBtn">FADE</button><button id="clipGainBtn">CLIP GAIN</button><button id="mergeClipBtn">СКЛЕИТЬ</button><button id="openFx">Effects</button><button id="openCleaner">Чистка вокала</button><button id="openMix">Mix View</button></div><p class="small">Выбери клип на таймлайне, затем нужную операцию.</p></div></div><div class="bottom-drawer" id="fxDrawer"><div class="drawer-head"><strong id="drawerTitle">TRACK PROCESSING</strong><button id="closeDrawer">Закрыть</button></div><div class="drawer-grid" id="drawerContent"></div><div class="drawer-actions" id="drawerActions"></div></div>
+<div class="modal" id="studioSettingsModal"><div class="sheet studio-settings-sheet"><div class="modal-title-row"><h3>⚙ НАСТРОЙКИ СТУДИИ</h3><button id="closeStudioSettings">✕</button></div><div class="settings-grid"><label>Темп (BPM)<input id="bpm" type="number" min="40" max="240" value="95"></label><label>Размер такта<select id="meter"><option>4/4</option><option>3/4</option><option>6/8</option><option>5/4</option></select></label><label>Тональность<select id="projectKey"><option>C</option><option>C#</option><option>D</option><option>D#</option><option>E</option><option>F</option><option>F#</option><option>G</option><option>G#</option><option>A</option><option>A#</option><option>B</option></select></label><label>Микрофон<select id="micSelect"><option value="">Сначала разрешить доступ</option></select></label></div><div class="settings-row"><label><input id="metronome" type="checkbox"> Метроном</label><label><input id="countIn" type="checkbox"> Отсчёт перед записью</label></div><div class="settings-row"><button id="refreshMic">Обновить аудиоустройства</button><label>Мониторинг <input id="monitor" type="checkbox"></label></div><div class="settings-grid"><label>Компенсация задержки (мс)<input id="latencyCompensation" type="number" min="0" max="500" step="1" value="0"></label><div class="latency-calibration"><button id="autoCalibrateLatency" type="button">⏱ Автокалибровка</button><span id="latencyCalibrationStatus" class="small">Автоматически измерить задержку через тестовый сигнал и выбранный микрофон.</span><p class="small">Для теста включи звук через динамики, не через наушники: микрофон должен услышать тестовые импульсы. После измерения можно вручную уточнить значение.</p></div></div><div class="modal-actions"><button id="closeStudioSettingsDone">Готово</button></div></div></div><div class="modal" id="clipActionsModal"><div class="sheet clip-actions-sheet"><div class="modal-title-row"><h3>＋ ОПЕРАЦИИ</h3><button id="closeClipActions">✕</button></div><div class="clip-action-grid"><button id="splitClipBtn">Разрезать</button><button id="duplicateClipBtn">Дубль</button><button id="deleteClipBtn">Удалить клип</button><button id="fadeClipBtn">FADE</button><button id="clipGainBtn">CLIP GAIN</button><button id="mergeClipBtn">СКЛЕИТЬ</button><button id="openFx">Effects</button><button id="openPitch">AutoPitch</button><button id="openCleaner">Чистка вокала</button><button id="openMix">Mix View</button></div><p class="small">Выбери клип на таймлайне, затем нужную операцию.</p></div></div><div class="bottom-drawer" id="fxDrawer"><div class="drawer-head"><strong id="drawerTitle">TRACK PROCESSING</strong><button id="closeDrawer">Закрыть</button></div><div class="drawer-grid" id="drawerContent"></div><div class="drawer-actions" id="drawerActions"></div></div>
 <div class="modal" id="trackModal"><div class="sheet track-settings-sheet"><h3>⚙ Настройки дорожки</h3><label>Название дорожки<input id="trackNameInput" maxlength="48"></label><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="saveTrackSettings">Сохранить</button><button id="deleteTrackSettings" class="danger">Удалить дорожку</button><button id="closeTrackSettings" class="danger">Закрыть</button></div></div></div>
 <div class="modal" id="libraryModal"><div class="sheet" style="max-height:82dvh;overflow:auto"><h3>Библиотека проектов</h3><div id="projectLibraryList"></div><button id="closeLibrary">Закрыть</button></div></div><div class="modal" id="modal"><div class="sheet"><h3>Новый проект</h3><input id="projectName" placeholder="Название проекта" style="width:100%;padding:12px;background:#090909;border:1px solid #555;color:white;border-radius:8px"><button id="createProject">Создать проект</button><button id="cancelModal" class="danger">Отмена</button></div></div>
 <script src="./lame.min.js"></script>
@@ -1370,8 +1370,8 @@ function render(){
 function ensureClipQuickBar(){
  let bar=$('clipQuickBar');if(bar)return bar;
  bar=document.createElement('div');bar.id='clipQuickBar';bar.hidden=true;bar.setAttribute('aria-label','Быстрые действия с клипом');
- bar.innerHTML='<span class="quick-label">КЛИП</span><button type="button" data-quick="trim">✂ Обрезать</button><button type="button" data-quick="split">Разделить</button><button type="button" data-quick="duplicate">Дублировать</button><button type="button" data-quick="fade">FADE</button><button type="button" data-quick="gain">Громкость</button><button type="button" data-quick="merge">Склеить</button><button type="button" data-quick="fx">FX</button><button type="button" data-quick="cleaner">Чистка вокала</button><button type="button" data-quick="mix">Mix</button><button type="button" data-quick="smartclean">✦ Умная чистка</button><button type="button" data-quick="noise">Устранить шум</button><button type="button" data-quick="delete" class="quick-danger">Удалить</button><button type="button" data-quick="close" aria-label="Скрыть панель">×</button>';
- bar.addEventListener('click',e=>{const b=e.target.closest('button[data-quick]');if(!b||!selectedClip)return;const {track,clip}=selectedClip;const a=b.dataset.quick;if(a==='trim'){const el=document.querySelector('.clip[data-track="'+track+'"][data-clip="'+clip+'"] .clip-handle.left');el?.focus();say('Потяни левую или правую золотую точку на клипе для обрезки.')}else if(a==='split')splitClipAtPlayhead(track,clip);else if(a==='duplicate')duplicateClip(track,clip);else if(a==='fade')openDrawer('fade',track);else if(a==='gain')openDrawer('clipgain',track);else if(a==='merge'){if(mergeMode){mergeMode=false;mergeFirst=null;say('Склейка отменена.')}else{mergeFirst={track,clip};mergeMode=true;say('Режим склейки: нажми второй клип на этой дорожке.')}}else if(a==='fx')openDrawer('effects',track);else if(a==='cleaner')openSmartClean(track,clip);else if(a==='mix')openDrawer('mix',track);else if(a==='smartclean')openSmartClean(track,clip);else if(a==='noise')cleanClipNoise(track,clip);else if(a==='delete')deleteClip(track,clip);else if(a==='close'){bar.hidden=true}});
+ bar.innerHTML='<span class="quick-label">КЛИП</span><button type="button" data-quick="trim">✂ Обрезать</button><button type="button" data-quick="split">Разделить</button><button type="button" data-quick="duplicate">Дублировать</button><button type="button" data-quick="fade">FADE</button><button type="button" data-quick="gain">Громкость</button><button type="button" data-quick="merge">Склеить</button><button type="button" data-quick="fx">FX</button><button type="button" data-quick="pitch">AutoPitch</button><button type="button" data-quick="cleaner">Чистка вокала</button><button type="button" data-quick="mix">Mix</button><button type="button" data-quick="smartclean">✦ Умная чистка</button><button type="button" data-quick="noise">Устранить шум</button><button type="button" data-quick="delete" class="quick-danger">Удалить</button><button type="button" data-quick="close" aria-label="Скрыть панель">×</button>';
+ bar.addEventListener('click',e=>{const b=e.target.closest('button[data-quick]');if(!b||!selectedClip)return;const {track,clip}=selectedClip;const a=b.dataset.quick;if(a==='trim'){const el=document.querySelector('.clip[data-track="'+track+'"][data-clip="'+clip+'"] .clip-handle.left');el?.focus();say('Потяни левую или правую золотую точку на клипе для обрезки.')}else if(a==='split')splitClipAtPlayhead(track,clip);else if(a==='duplicate')duplicateClip(track,clip);else if(a==='fade')openDrawer('fade',track);else if(a==='gain')openDrawer('clipgain',track);else if(a==='merge'){if(mergeMode){mergeMode=false;mergeFirst=null;say('Склейка отменена.')}else{mergeFirst={track,clip};mergeMode=true;say('Режим склейки: нажми второй клип на этой дорожке.')}}else if(a==='fx')openDrawer('effects',track);else if(a==='pitch')openAutoPitch(track,clip);else if(a==='cleaner')openSmartClean(track,clip);else if(a==='mix')openDrawer('mix',track);else if(a==='smartclean')openSmartClean(track,clip);else if(a==='noise')cleanClipNoise(track,clip);else if(a==='delete')deleteClip(track,clip);else if(a==='close'){bar.hidden=true}});
  document.body.append(bar);return bar;
 }
 function updateClipQuickBar(){const bar=ensureClipQuickBar();const one=selectedClip&&selectedClips.length<=1&&!!project.tracks[selectedClip.track]?.clips[selectedClip.clip];bar.hidden=!one||$('fxDrawer')?.classList.contains('open');}
@@ -1549,6 +1549,191 @@ function installGroupClipDrag(){
   document.addEventListener('pointermove',move,{capture:true,passive:false});document.addEventListener('pointerup',up,true);document.addEventListener('pointercancel',cancel,true);
  },true);
 }
+
+/* AutoPitch: YIN note tracking + Phaze phase-vocoder pitch shifter.
+   Phase-vocoder worklet source: olvb/phaze, released under The Unlicense.
+   The correction analysis and scale mapping below are implemented for K.L.Studio. */
+let autoPitchWorkletReady=false;
+function autoPitchNearestScaleNote(midi,key,scale){
+ const root=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'].indexOf(key);
+ const intervals=scale==='minor'?[0,2,3,5,7,8,10]:scale==='major'?[0,2,4,5,7,9,11]:[0,1,2,3,4,5,6,7,8,9,10,11];
+ let best=Math.round(midi),distance=Infinity;
+ for(let oct=-1;oct<=1;oct++)for(const step of intervals){
+  const candidate=(Math.floor(midi/12)+oct)*12+root+step,d=Math.abs(candidate-midi);
+  if(d<distance){distance=d;best=candidate}
+ }
+ return best;
+}
+function autoPitchDetectYin(signal,rate,frameSize=1024,hop=512){
+ const minLag=Math.max(8,Math.floor(rate/1000)),maxLag=Math.min(Math.floor(rate/65),frameSize-2),frames=[];
+ const total=Math.max(0,Math.floor((signal.length-frameSize)/hop)+1);
+ for(let f=0;f<total;f++){
+  const start=f*hop;let rms=0;
+  for(let i=0;i<frameSize;i++){const x=signal[start+i];rms+=x*x}
+  rms=Math.sqrt(rms/frameSize);
+  if(rms<.001){frames.push({time:start/rate,frequency:0,confidence:0});continue}
+  const diff=new Float64Array(maxLag+1);let running=0;
+  for(let tau=minLag;tau<=maxLag;tau++){
+   let sum=0;
+   for(let i=0;i<frameSize-tau;i+=2){const d=signal[start+i]-signal[start+i+tau];sum+=d*d}
+   diff[tau]=sum;running+=sum;
+  }
+  let cumulative=0,bestLag=0,bestValue=1;
+  const cmnd=new Float32Array(maxLag+1);
+  for(let tau=minLag;tau<=maxLag;tau++){
+   cumulative+=diff[tau];cmnd[tau]=cumulative>0?diff[tau]*(tau-minLag+1)/cumulative:1;
+  }
+  for(let tau=minLag+1;tau<maxLag;tau++){
+   if(cmnd[tau]<.16){while(tau+1<=maxLag&&cmnd[tau+1]<cmnd[tau])tau++;bestLag=tau;bestValue=cmnd[tau];break}
+   if(cmnd[tau]<bestValue){bestValue=cmnd[tau];bestLag=tau}
+  }
+  if(bestLag){const a=cmnd[bestLag-1]||1,b=cmnd[bestLag],c=cmnd[bestLag+1]||1,den=a-2*b+c,shift=Math.abs(den)>1e-9?.5*(a-c)/den:0,period=bestLag+Math.max(-.5,Math.min(.5,shift));const frequency=rate/period;frames.push({time:start/rate,frequency:frequency>=65&&frequency<=1000?frequency:0,confidence:1-bestValue})}
+  else frames.push({time:start/rate,frequency:0,confidence:0});
+ }
+ return frames;
+}
+async function autoPitchBuildMono(buffer){
+ const channels=buffer.numberOfChannels,src=Array.from({length:channels},(_,i)=>buffer.getChannelData(i)),factor=4,length=Math.floor(buffer.length/factor),mono=new Float32Array(length);
+ for(let i=0;i<length;i++){let sum=0;for(let ch=0;ch<channels;ch++){const p=i*factor;sum+=(src[ch][p]+src[ch][p+1]+src[ch][p+2]+src[ch][p+3])*.25}mono[i]=sum/channels}
+ return {mono,rate:buffer.sampleRate/factor};
+}
+async function autoPitchRender(source,settings,onProgress){
+ const {mono,rate}=await autoPitchBuildMono(source),frameSize=1024,hop=512;
+ const detected=autoPitchDetectYin(mono,rate,frameSize,hop);
+ if(!detected.some(x=>x.frequency&&x.confidence>.45))throw new Error('Не удалось уверенно определить ноты. Проверь, что в клипе есть чистый вокал без нескольких голосов одновременно.');
+ const strength=Math.max(0,Math.min(1,settings.amount/100)),speed=Math.max(0,Math.min(100,settings.speed));
+ const retuneMs=120-speed*1.12,alpha=1-Math.exp(-(hop/rate)/(retuneMs/1000));
+ let current=1,voiced=0;
+ const curve=detected.map((frame,index)=>{
+  let target=1;
+  if(frame.frequency&&frame.confidence>.45){
+   const midi=69+12*Math.log2(frame.frequency/440),nearest=autoPitchNearestScaleNote(midi,settings.key,settings.scale);
+   target=Math.pow(2,((nearest-midi)*strength)/12);voiced++;
+  }
+  current+=alpha*(target-current);
+  if(index===0)current=target;
+  return {time:frame.time,factor:Math.max(.5,Math.min(2,current))};
+ });
+ if(voiced<3)throw new Error('Слишком мало распознанных нот. Попробуй более длинный вокальный фрагмент.');
+ const channels=source.numberOfChannels,sampleRate=source.sampleRate,latency=2048,total=source.length+latency*2;
+ const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+ if(!Offline)throw new Error('Браузер не поддерживает офлайн-обработку аудио.');
+ const off=new Offline(channels,total,sampleRate);
+ if(!off.audioWorklet||typeof AudioWorkletNode==='undefined')throw new Error('AudioWorklet недоступен в этом браузере. Открой студию в установленном приложении или современном Chrome.');
+ const workletUrl=new URL('./phase-vocoder-worklet.js',document.baseURI).href;
+ await off.audioWorklet.addModule(workletUrl);
+ const node=new AudioWorkletNode(off,'phase-vocoder-processor',{numberOfInputs:1,numberOfOutputs:1,channelCount:channels,channelCountMode:'explicit',channelInterpretation:'speakers',outputChannelCount:[channels]});
+ const param=node.parameters.get('pitchFactor');
+ if(!param)throw new Error('Модуль AutoPitch загрузился без параметра Pitch Factor.');
+ param.setValueAtTime(1,0);
+ for(let i=0;i<curve.length;i++){
+  const at=curve[i].time+latency/sampleRate;
+  param.setValueAtTime(curve[i].factor,at);
+  if(i%250===0)onProgress?.(Math.min(88,20+Math.round(i/curve.length*65)),'Подготовка коррекции нот…');
+ }
+ const input=off.createBuffer(channels,source.length,sampleRate);
+ for(let ch=0;ch<channels;ch++)input.copyToChannel(source.getChannelData(ch),ch);
+ const src=off.createBufferSource();src.buffer=input;src.connect(node);node.connect(off.destination);src.start(0);
+ onProgress?.(90,'Выполняю фазовую коррекцию высоты тона…');
+ const rendered=await off.startRendering();
+ const result=new AudioBuffer({length:source.length,numberOfChannels:channels,sampleRate});
+ let inEnergy=0,outEnergy=0,outPeak=0,count=0;
+ for(let ch=0;ch<channels;ch++){
+  const from=rendered.getChannelData(ch).subarray(latency,latency+source.length),to=new Float32Array(source.length);
+  for(let i=0;i<to.length;i++){const x=from[i]||0;to[i]=x;outEnergy+=x*x;outPeak=Math.max(outPeak,Math.abs(x));inEnergy+=source.getChannelData(ch)[i]**2;count++}
+  result.copyToChannel(to,ch);
+ }
+ const inRms=Math.sqrt(inEnergy/Math.max(1,count)),outRms=Math.sqrt(outEnergy/Math.max(1,count));
+ let gain=outRms>1e-7?Math.min(4,inRms/outRms):1;
+ if(outPeak*gain>.98)gain=.98/outPeak;
+ if(Math.abs(gain-1)>.01)for(let ch=0;ch<channels;ch++){const d=result.getChannelData(ch);for(let i=0;i<d.length;i++)d[i]*=gain}
+ onProgress?.(100,'AutoPitch готов. Проверь результат перед применением.');
+ return {buffer:result,voicedFrames:voiced,totalFrames:detected.length,curve};
+}
+function clearAutoPitchPreview(modal){
+ const audio=modal.querySelector('[data-ap-audio]');audio.pause();audio.removeAttribute('src');audio.style.display='none';
+ if(modal._previewUrl){URL.revokeObjectURL(modal._previewUrl);modal._previewUrl=null}
+ modal._result=null;modal.querySelector('[data-ap-apply]').disabled=true;
+}
+function openAutoPitch(trackIndex,clipIndex){
+ const track=project.tracks[trackIndex],clip=track?.clips?.[clipIndex];
+ if(!clip?.data){say('Выбери вокальный клип с аудиоданными.');return}
+ let modal=document.getElementById('autoPitchModal');
+ if(!modal){
+  modal=document.createElement('div');modal.id='autoPitchModal';modal.className='modal';
+  modal.style.cssText='z-index:140;align-items:center;justify-content:center;padding:12px';
+  modal.innerHTML='<div class="sheet" style="width:min(560px,100%);max-height:90vh;overflow:auto;padding:16px;background:#17130f;border:1px solid #9b783d;border-radius:16px;color:#f5f1e8"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h3 style="margin:0;color:#e7c477">♬ AUTOPITCH · КОРРЕКЦИЯ НОТ</h3><button type="button" data-ap-close>✕</button></div><p class="small">Автоматически определяет ноты вокала и подстраивает их под выбранную тональность. Обрабатывается только выбранный клип, исходник можно вернуть.</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0"><label>Тональность<select data-ap-key style="width:100%"><option>C</option><option>C#</option><option>D</option><option>D#</option><option>E</option><option>F</option><option>F#</option><option>G</option><option>G#</option><option>A</option><option>A#</option><option>B</option></select></label><label>Лад<select data-ap-scale style="width:100%"><option value="major">Мажор</option><option value="minor">Минор</option><option value="chromatic">Хроматический</option></select></label></div><label style="display:block;margin:12px 0">Сила коррекции <b data-ap-amount-label>85%</b><input data-ap-amount type="range" min="0" max="100" value="85" style="width:100%"></label><label style="display:block;margin:12px 0">Скорость подтягивания нот <b data-ap-speed-label>75</b><input data-ap-speed type="range" min="0" max="100" value="75" style="width:100%"></label><div data-ap-status class="small" style="padding:10px;background:#0c0b09;border-radius:8px">Выбери тональность и нажми «Анализировать и обработать».</div><audio data-ap-audio controls style="display:none;width:100%;margin-top:12px"></audio><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button type="button" data-ap-run style="flex:1">Анализировать и обработать</button><button type="button" data-ap-apply disabled style="flex:1">Применить к клипу</button><button type="button" data-ap-revert style="flex:1;display:none">Вернуть оригинал</button><button type="button" data-ap-close>Закрыть</button></div></div>';
+  document.body.append(modal);
+  const invalidate=()=>{clearAutoPitchPreview(modal);modal.querySelector('[data-ap-status]').textContent='Параметры изменены. Запусти анализ заново.'};
+  modal.querySelector('[data-ap-amount]').addEventListener('input',e=>{modal.querySelector('[data-ap-amount-label]').textContent=e.target.value+'%';invalidate()});
+  modal.querySelector('[data-ap-speed]').addEventListener('input',e=>{modal.querySelector('[data-ap-speed-label]').textContent=e.target.value;invalidate()});
+  modal.querySelectorAll('[data-ap-key],[data-ap-scale]').forEach(el=>el.addEventListener('change',invalidate));
+  modal.addEventListener('click',e=>{
+   if(e.target===modal||e.target.closest('[data-ap-close]')){modal.classList.remove('open');clearAutoPitchPreview(modal)}
+   if(e.target.closest('[data-ap-run]'))runAutoPitch(modal);
+   if(e.target.closest('[data-ap-apply]'))applyAutoPitch(modal);
+   if(e.target.closest('[data-ap-revert]'))revertAutoPitch(modal);
+  });
+ }
+ modal._target={trackIndex,clipIndex,clipRef:clip};
+ const defaults=clip.autoPitchSettings||{key:project.key||'C',scale:'minor',amount:85,speed:75};
+ modal.querySelector('[data-ap-key]').value=defaults.key;
+ modal.querySelector('[data-ap-scale]').value=defaults.scale;
+ modal.querySelector('[data-ap-amount]').value=String(defaults.amount);
+ modal.querySelector('[data-ap-speed]').value=String(defaults.speed);
+ modal.querySelector('[data-ap-amount-label]').textContent=defaults.amount+'%';
+ modal.querySelector('[data-ap-speed-label]').textContent=String(defaults.speed);
+ clearAutoPitchPreview(modal);
+ modal.querySelector('[data-ap-status]').textContent='Клип: '+(clip.name||'Вокал')+'. Выбери тональность и запусти обработку.';
+ modal.querySelector('[data-ap-revert]').style.display=clip.autoPitchOriginalData?'block':'none';
+ modal.classList.add('open');
+}
+async function runAutoPitch(modal){
+ const target=modal._target,clip=project.tracks[target.trackIndex]?.clips[target.clipIndex];
+ if(!clip||clip!==target.clipRef){say('Клип изменился. Выбери его заново.');return}
+ const run=modal.querySelector('[data-ap-run]'),apply=modal.querySelector('[data-ap-apply]'),status=modal.querySelector('[data-ap-status]');
+ clearAutoPitchPreview(modal);run.disabled=true;apply.disabled=true;
+ const settings={key:modal.querySelector('[data-ap-key]').value,scale:modal.querySelector('[data-ap-scale]').value,amount:Number(modal.querySelector('[data-ap-amount]').value),speed:Number(modal.querySelector('[data-ap-speed]').value)};
+ try{
+  status.textContent='Декодирую вокал…';
+  const source=await decodeCachedAudio(clip.autoPitchOriginalData||clip.data);
+  const result=await autoPitchRender(source,settings,(pct,message)=>{status.textContent=pct+'% · '+message});
+  const wav=audioBufferToWav(result.buffer,'24'),data=await blobToBase64(new Blob([wav],{type:'audio/wav'}));
+  modal._result={data,buffer:result.buffer,clipRef:clip,settings};
+  modal._previewUrl=URL.createObjectURL(new Blob([wav],{type:'audio/wav'}));
+  const audio=modal.querySelector('[data-ap-audio]');audio.src=modal._previewUrl;audio.style.display='block';
+  apply.disabled=false;
+  status.textContent='Готово: распознано '+result.voicedFrames+' из '+result.totalFrames+' участков с голосом. Прослушай результат и нажми «Применить к клипу».';
+ }catch(e){status.textContent='AutoPitch не выполнен: '+(e?.message||e);say('AutoPitch: '+(e?.message||e))}
+ finally{run.disabled=false}
+}
+async function applyAutoPitch(modal){
+ const target=modal._target,result=modal._result,clip=project.tracks[target.trackIndex]?.clips[target.clipIndex];
+ if(!result||!clip||clip!==result.clipRef){say('Предпросмотр устарел. Повтори обработку.');return}
+ pushHistory();
+ if(!clip.autoPitchOriginalData){clip.autoPitchOriginalData=clip.data;clip.autoPitchOriginalType=clip.type||'audio/webm'}
+ clip.data=result.data;clip.type='audio/wav';clip.autoPitchSettings=result.settings;clip.peaks=makeWavePeaks(result.buffer.getChannelData(0));cacheAudioBuffer(result.data,result.buffer);
+ clip.name=(clip.name||'Клип').replace(/ · AutoPitch$/,'')+' · AutoPitch';
+ render();selectedClip={track:target.trackIndex,clip:target.clipIndex};selectedClips=[{track:target.trackIndex,clip:target.clipIndex}];
+ document.querySelector('.clip[data-track="'+target.trackIndex+'"][data-clip="'+target.clipIndex+'"]')?.classList.add('selected');
+ updateSelectionActions();updateClipQuickBar();await persist();
+ clearAutoPitchPreview(modal);modal.classList.remove('open');say('AutoPitch применён к клипу. Оригинал сохранён — его можно вернуть из окна AutoPitch.');
+}
+async function revertAutoPitch(modal){
+ const target=modal._target,clip=project.tracks[target.trackIndex]?.clips[target.clipIndex];
+ if(!clip?.autoPitchOriginalData){say('Оригинал для этого клипа не найден.');return}
+ if(!confirm('Вернуть исходную запись и отменить AutoPitch?'))return;
+ try{
+  pushHistory();const data=clip.autoPitchOriginalData,type=clip.autoPitchOriginalType||'audio/webm';
+  const original=await decodeCachedAudio(data);clip.data=data;clip.type=type;clip.peaks=makeWavePeaks(original.getChannelData(0));
+  delete clip.autoPitchOriginalData;delete clip.autoPitchOriginalType;delete clip.autoPitchSettings;
+  clip.name=(clip.name||'Клип').replace(/ · AutoPitch$/,'');
+  render();selectedClip={track:target.trackIndex,clip:target.clipIndex};selectedClips=[{track:target.trackIndex,clip:target.clipIndex}];
+  document.querySelector('.clip[data-track="'+target.trackIndex+'"][data-clip="'+target.clipIndex+'"]')?.classList.add('selected');
+  updateSelectionActions();updateClipQuickBar();await persist();modal.querySelector('[data-ap-revert]').style.display='none';clearAutoPitchPreview(modal);modal.classList.remove('open');say('Оригинальная запись восстановлена.');
+ }catch(e){say('Не удалось восстановить оригинал: '+e.message)}
+}
+
 async function cleanClipNoise(trackIndex,clipIndex){
  const track=project.tracks[trackIndex],clip=track?.clips?.[clipIndex];
  if(!clip?.data){say('В этом клипе нет исходной аудиозаписи.');return}
@@ -2114,7 +2299,7 @@ timeline.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&panPoint
 installGroupClipDrag();
 $('marqueeSelectBtn').onclick=()=>{marqueeMode=!marqueeMode;$('marqueeSelectBtn').classList.toggle('active',marqueeMode);$('marqueeSelectBtn').setAttribute('aria-pressed',String(marqueeMode));say(marqueeMode?'Рамочное выделение включено. Проведи рамкой по клипам.':'Рамочное выделение выключено.')};$('importBeatBtn').onclick=()=>$('beatFile').click();$('batchDelete').onclick=batchDeleteSelected;$('batchCopy').onclick=batchCopySelected;$('batchClean').onclick=cleanSelectedClips;$('batchMerge').onclick=mergeSelectedByTrack;
 $('undoBtn').onclick=()=>historyMove(undoStack,redoStack);$('redoBtn').onclick=()=>historyMove(redoStack,undoStack);$('studioSettingsBtn').onclick=()=>$('studioSettingsModal').classList.add('open');$('closeStudioSettings').onclick=()=>$('studioSettingsModal').classList.remove('open');$('closeStudioSettingsDone').onclick=()=>$('studioSettingsModal').classList.remove('open');$('closeClipActions').onclick=()=>$('clipActionsModal').classList.remove('open');$('clipActionsModal').addEventListener('click',e=>{if(e.target===$('clipActionsModal'))$('clipActionsModal').classList.remove('open')});$('studioSettingsModal').addEventListener('click',e=>{if(e.target===$('studioSettingsModal'))$('studioSettingsModal').classList.remove('open')});
-$('showTimeline').onclick=()=>{$('timeline').hidden=false;$('lyricsPanel').hidden=true;$('showTimeline').classList.add('active');$('showLyrics').classList.remove('active')};$('showLyrics').onclick=()=>{$('timeline').hidden=true;$('lyricsPanel').hidden=false;$('showLyrics').classList.add('active');$('showTimeline').classList.remove('active')};$('lyricsText').value=project.lyrics||'';$('lyricsText').addEventListener('input',()=>{project.lyrics=$('lyricsText').value;$('lyricsSaveState').textContent='Сохраняю текст…';clearTimeout(window.__lyricsSaveTimer);window.__lyricsSaveTimer=setTimeout(async()=>{await persist();$('lyricsSaveState').textContent='Текст сохранён в проекте.'},350)});$('splitClipBtn').onclick=()=>editSelectedClip('split');$('duplicateClipBtn').onclick=()=>editSelectedClip('duplicate');$('deleteClipBtn').onclick=()=>{if(selectedClips.length>1){const list=[...selectedClips];if(!confirm('Удалить выбранные клипы ('+list.length+')?'))return;pushHistory();list.sort((a,b)=>b.track-a.track||b.clip-a.clip).forEach(x=>project.tracks[x.track]?.clips.splice(x.clip,1));selectedClips=[];selectedClip=null;render();persist();say('Удалено клипов: '+list.length)}else editSelectedClip('delete')};$('fadeClipBtn').onclick=()=>{if(!selectedClip){say('Сначала выбери клип на таймлайне.');return}openDrawer('fade',selectedClip.track)};$('clipGainBtn').onclick=()=>{if(!selectedClip){say('Сначала выбери клип на таймлайне.');return}openDrawer('clipgain',selectedClip.track)};$('mergeClipBtn').onclick=()=>{if(!selectedClip){say('Сначала выбери первый клип.');return}if(mergeMode){mergeMode=false;mergeFirst=null;say('Склейка отменена.')}else{mergeFirst={...selectedClip};mergeMode=true;say('Режим склейки: теперь нажми второй клип на этой же дорожке. Для отмены нажми «СКЛЕИТЬ» ещё раз.')}};$('masteringBtn').onclick=()=>openDrawer('master');$('exportMix').onclick=exportMixdown;$('openFx').onclick=()=>openDrawer('effects');$('openCleaner').onclick=()=>{if(selectedClip)openSmartClean(selectedClip.track,selectedClip.clip);else say('Сначала выбери вокальный клип.');};$('openMix').onclick=()=>openDrawer('mix');$('closeDrawer').onclick=()=>$('fxDrawer').classList.remove('open');
+$('showTimeline').onclick=()=>{$('timeline').hidden=false;$('lyricsPanel').hidden=true;$('showTimeline').classList.add('active');$('showLyrics').classList.remove('active')};$('showLyrics').onclick=()=>{$('timeline').hidden=true;$('lyricsPanel').hidden=false;$('showLyrics').classList.add('active');$('showTimeline').classList.remove('active')};$('lyricsText').value=project.lyrics||'';$('lyricsText').addEventListener('input',()=>{project.lyrics=$('lyricsText').value;$('lyricsSaveState').textContent='Сохраняю текст…';clearTimeout(window.__lyricsSaveTimer);window.__lyricsSaveTimer=setTimeout(async()=>{await persist();$('lyricsSaveState').textContent='Текст сохранён в проекте.'},350)});$('splitClipBtn').onclick=()=>editSelectedClip('split');$('duplicateClipBtn').onclick=()=>editSelectedClip('duplicate');$('deleteClipBtn').onclick=()=>{if(selectedClips.length>1){const list=[...selectedClips];if(!confirm('Удалить выбранные клипы ('+list.length+')?'))return;pushHistory();list.sort((a,b)=>b.track-a.track||b.clip-a.clip).forEach(x=>project.tracks[x.track]?.clips.splice(x.clip,1));selectedClips=[];selectedClip=null;render();persist();say('Удалено клипов: '+list.length)}else editSelectedClip('delete')};$('fadeClipBtn').onclick=()=>{if(!selectedClip){say('Сначала выбери клип на таймлайне.');return}openDrawer('fade',selectedClip.track)};$('clipGainBtn').onclick=()=>{if(!selectedClip){say('Сначала выбери клип на таймлайне.');return}openDrawer('clipgain',selectedClip.track)};$('mergeClipBtn').onclick=()=>{if(!selectedClip){say('Сначала выбери первый клип.');return}if(mergeMode){mergeMode=false;mergeFirst=null;say('Склейка отменена.')}else{mergeFirst={...selectedClip};mergeMode=true;say('Режим склейки: теперь нажми второй клип на этой же дорожке. Для отмены нажми «СКЛЕИТЬ» ещё раз.')}};$('masteringBtn').onclick=()=>openDrawer('master');$('exportMix').onclick=exportMixdown;$('openFx').onclick=()=>openDrawer('effects');$('openPitch').onclick=()=>{if(selectedClip)openAutoPitch(selectedClip.track,selectedClip.clip);else say('Сначала выбери вокальный клип.');};$('openCleaner').onclick=()=>{if(selectedClip)openSmartClean(selectedClip.track,selectedClip.clip);else say('Сначала выбери вокальный клип.');};$('openMix').onclick=()=>openDrawer('mix');$('closeDrawer').onclick=()=>$('fxDrawer').classList.remove('open');
 $('bpm').onchange=()=>{$('transportBpm').textContent=$('bpm').value+' BPM';project.bpm=Number($('bpm').value);updateTimelineExtent();persist()};$('meter').onchange=()=>{project.meter=$('meter').value;const hint=$('transportHint');if(hint)hint.textContent='Единый транспорт проекта · '+$('meter').value;updateTimelineExtent();persist()};$('latencyCompensation').value=String(project.latencyCompensationMs||0);$('latencyCompensation').onchange=()=>{const v=Math.max(0,Math.min(500,Number($('latencyCompensation').value)||0));$('latencyCompensation').value=String(v);project.latencyCompensationMs=v;persist();say('Компенсация задержки сохранена: '+v+' мс.')};
 $('projectKey').onchange=()=>{project.key=$('projectKey').value;persist()};
 $('masterVolume').oninput=()=>{if(ctx&&masterGain)masterGain.gain.value=Number($('masterVolume').value)};
