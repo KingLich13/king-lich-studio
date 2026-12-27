@@ -2163,7 +2163,7 @@ function installStructuralTrackRail(){
   if(!info||e.target.closest('button,input,select,label,audio')||e.button!==0)return;
   const index=[...headers.children].indexOf(info);if(index<0)return;
   press={id:e.pointerId,index,startY:e.clientY,info};
-  try{headScroll.setPointerCapture(e.pointerId)}catch{}
+  try{headers.setPointerCapture(e.pointerId)}catch{}
   timer=setTimeout(()=>{if(press?.id===e.pointerId){dragging=true;targetIndex=index;info.classList.add('track-dragging');say('Дорожка захвачена — перетащи её на нужное место.')}},420);
  });
  headers.addEventListener('pointermove',e=>{
