@@ -736,6 +736,16 @@ html,body{width:100%;max-width:100%;overflow:hidden}body{min-height:100dvh}heade
  .track-rail-footer #masteringBtn{height:21px!important;min-height:21px!important;font-size:6.5px!important}
  .master-tools{justify-content:flex-start!important}
 }
+
+/* FIX: hard boundary for the track rail; playhead remains inside timeline lane area */
+.timeline{--track-head:136px;position:relative!important;isolation:isolate!important}
+.timeline:before{content:"";position:absolute;left:0;top:29px;bottom:0;width:var(--track-head);border-left:2px solid #806334;border-right:2px solid #a17b39;box-shadow:3px 0 8px #000b;pointer-events:none;z-index:18}
+#tracks{position:relative!important}
+#tracks .trackInfo{position:sticky!important;left:0!important;z-index:24!important}
+#tracks .lane{position:relative!important;z-index:1!important;overflow:hidden!important}
+#tracks .playhead{position:absolute!important;top:0!important;bottom:0!important;z-index:6!important;pointer-events:none!important;transform:none!important}
+.track-rail-footer{z-index:24!important}
+@media(min-width:651px){.timeline{--track-head:150px}}
 </style></head>
 <body>
 <div id="bootSplash" aria-label="KING LICH STUDIO"><img src="splash.jpg" alt="KING LICH STUDIO"></div>
@@ -1447,13 +1457,13 @@ function editSelectedClip(action){
 function updatePlayhead(){
  const p=$('playhead');if(!p)return;
  const head=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--track-head'))||145;
- p.style.left=head+'px';p.style.transform='translate3d('+(playOffset*8*zoom)+'px,0,0)';
+ p.style.left=(head+playOffset*8*zoom)+'px';p.style.transform='none';
  let knob=p.querySelector('.playhead-handle');
  if(!knob){
   knob=document.createElement('button');knob.type='button';knob.className='playhead-handle';knob.setAttribute('aria-label','Переместить курсор воспроизведения');knob.title='Зажми и перетащи курсор по таймлайну';
   let dragRaf=0,pendingX=null,dragRect=null;
   const finish=ev=>{if(dragRaf)cancelAnimationFrame(dragRaf);dragRaf=0;pendingX=null;try{if(knob.hasPointerCapture(ev.pointerId))knob.releasePointerCapture(ev.pointerId)}catch{}knob.removeEventListener('pointermove',move);knob.removeEventListener('pointerup',finish);knob.removeEventListener('pointercancel',finish)};
-  const move=ev=>{pendingX=ev.clientX;if(!dragRaf)dragRaf=requestAnimationFrame(()=>{dragRaf=0;if(pendingX===null)return;const x=pendingX-dragRect.left+$('timeline').scrollLeft-head;playOffset=Math.max(0,x/(8*zoom));p.style.transform='translate3d('+(playOffset*8*zoom)+'px,0,0)';$('clock').textContent=fmt(playOffset);pendingX=null})};
+  const move=ev=>{pendingX=ev.clientX;if(!dragRaf)dragRaf=requestAnimationFrame(()=>{dragRaf=0;if(pendingX===null)return;const x=pendingX-dragRect.left+$('timeline').scrollLeft-head;playOffset=Math.max(0,x/(8*zoom));p.style.left=(head+playOffset*8*zoom)+'px';$('clock').textContent=fmt(playOffset);pendingX=null})};
   knob.addEventListener('pointerdown',e=>{if(e.button!==undefined&&e.button!==0)return;e.preventDefault();e.stopPropagation();dragRect=$('timeline').getBoundingClientRect();knob.setPointerCapture(e.pointerId);knob.addEventListener('pointermove',move);knob.addEventListener('pointerup',finish);knob.addEventListener('pointercancel',finish)});
   p.append(knob);
  }
@@ -1461,7 +1471,7 @@ function updatePlayhead(){
 function animatePlayhead(){
  if(!playing){playheadRaf=0;return}
  const elapsed=ctx.currentTime-playStarted,pos=playOffset+elapsed,p=$('playhead');
- if(p)p.style.transform='translate3d('+(pos*8*zoom)+'px,0,0)';
+ if(p){const head=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--track-head'))||145;p.style.left=(head+pos*8*zoom)+'px';}
  const now=performance.now();if(now-lastPlayheadClock>90){$('clock').textContent=fmt(pos);lastPlayheadClock=now}
  playheadRaf=requestAnimationFrame(animatePlayhead);
 }
@@ -1596,7 +1606,7 @@ function beginRecordingPreview(track,offset){
     g.stroke();
    }
   }
-  const pos=recordingPreview.offset+elapsed,head=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--track-head'))||145,p=$('playhead');if(p){p.style.left=head+'px';p.style.transform='translate3d('+(pos*8*zoom)+'px,0,0)'}$('clock').textContent=fmt(pos);
+  const pos=recordingPreview.offset+elapsed,head=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--track-head'))||145,p=$('playhead');if(p){p.style.left=(head+pos*8*zoom)+'px';p.style.transform='none'}$('clock').textContent=fmt(pos);
   if(Math.abs(elapsed-Math.round(elapsed))<.15)updateTimelineExtent();
  },250);
  return clip;
