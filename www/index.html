@@ -2602,14 +2602,3 @@ load();window.addEventListener('load',()=>setTimeout(()=>document.getElementById
 })();
 </script><!-- compact-track-layout-build d450ad8 -->
 </body></html>
-
-<!-- trigger-android-apk-after-restoring-workflow -->
-<!-- APK build trigger: clipped playhead handle at grid boundary -->
-
-/* Playhead grip sits on the ruler/time scale, directly above its vertical line. */
-.timeline-main .ruler{position:relative!important;overflow:visible!important}
-.timeline-main .ruler .playhead-handle{position:absolute!important;top:4px!important;left:0;transform:translateX(-50%)!important;width:19px!important;height:19px!important;min-width:19px!important;padding:0!important;z-index:80!important;pointer-events:auto!important;touch-action:none!important}
-#tracks>.playhead .playhead-handle{display:none!important}
-.clip{touch-action:none!important}
-
-<!-- APK build trigger -->
