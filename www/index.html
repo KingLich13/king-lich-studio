@@ -1234,13 +1234,16 @@ function updateTimelineExtent(){
  let end=0;(project.tracks||[]).forEach(t=>(t.clips||[]).forEach(c=>{end=Math.max(end,(Number(c.offset)||0)+(Number(c.duration)||0))}));
  end=Math.max(60,end);end=Math.ceil((end+8)/10)*10;
  const pxPerSec=8*zoom,bpm=Math.max(40,Math.min(240,Number($('bpm')?.value)||95)),meter=($('meter')?.value||'4/4').split('/'),beatsPerBar=Number(meter[0])||4,beatUnit=Number(meter[1])||4,beatSeconds=60/bpm*(4/beatUnit),barSeconds=beatSeconds*beatsPerBar;
- const mode=ruler.dataset.mode||'time',majorStep=mode==='bars'?barSeconds:10,minorStep=mode==='bars'?beatSeconds/(zoom>=4?4:zoom>=2.4?2:1):zoom>=4?.5:zoom>=2.4?1:zoom>=1.6?2:zoom>=1.1?2.5:5;
+ const mode=ruler.dataset.mode||'time';
+ const timeMajor=zoom>=4.5?.5:zoom>=3.5?1:zoom>=2.5?2:zoom>=1.7?5:10;
+ const timeMinor=zoom>=4.5?.1:zoom>=3.5?.2:zoom>=2.5?.5:zoom>=1.7?1:zoom>=1.1?2.5:5;
+ const majorStep=mode==='bars'?barSeconds:timeMajor,minorStep=mode==='bars'?beatSeconds/(zoom>=4?4:zoom>=2.4?2:1):timeMinor;
  const intervals=Math.ceil(end/minorStep),laneWidth=Math.max(840,Math.ceil(end*pxPerSec)+24),totalWidth=laneWidth;
  const set=(el,key,value)=>el.style.setProperty(key,value,'important');
  set(tracks,'--grid-step',(minorStep*pxPerSec)+'px');const lanesViewport=document.querySelector('.timeline-main .track-lanes-viewport');if(lanesViewport)lanesViewport.style.setProperty('--kls-grid-step',(minorStep*pxPerSec)+'px');
  set(ruler,'width',totalWidth+'px');set(ruler,'min-width',totalWidth+'px');
  set(ruler,'grid-template-columns','repeat('+intervals+', '+(minorStep*pxPerSec)+'px)');
- ruler.innerHTML=Array.from({length:intervals},(_,i)=>{const sec=i*minorStep,isMajor=Math.abs(sec/majorStep-Math.round(sec/majorStep))<.001;const label=mode==='bars'?(isMajor?'Такт '+(Math.round(sec/majorStep)+1):''):(isMajor?fmt(sec).replace(/\\.0$/,''):'');return '<span class="'+(isMajor?'major-tick':'minor-tick')+'">'+label+'</span>'}).join('');
+ ruler.innerHTML=Array.from({length:intervals},(_,i)=>{const sec=i*minorStep,isMajor=Math.abs(sec/majorStep-Math.round(sec/majorStep))<.001;const label=mode==='bars'?(isMajor?'Такт '+(Math.round(sec/majorStep)+1):''):(isMajor?fmt(sec):'');return '<span class="'+(isMajor?'major-tick':'minor-tick')+'">'+label+'</span>'}).join('');
  set(tracks,'width',totalWidth+'px');set(tracks,'min-width',totalWidth+'px');
  tracks.querySelectorAll('.track').forEach(row=>{set(row,'width',totalWidth+'px');set(row,'min-width',totalWidth+'px');set(row,'grid-template-columns',laneWidth+'px');const lane=row.querySelector('.lane');if(lane){set(lane,'width',laneWidth+'px');set(lane,'min-width',laneWidth+'px');set(lane,'background-size',(minorStep*pxPerSec)+'px 100%,100% 100%');lane.style.backgroundImage='repeating-linear-gradient(90deg,#342c20 0 1px,transparent 1px '+(minorStep*pxPerSec)+'px),repeating-linear-gradient(90deg,transparent 0 '+(majorStep*pxPerSec-1)+'px,#5a472b '+(majorStep*pxPerSec-1)+'px '+(majorStep*pxPerSec)+'px)'}});
 }
@@ -1621,12 +1624,17 @@ async function splitClipAtPlayhead(ti,ci){
    const off=new OfflineAudioContext(buf.numberOfChannels,Math.max(1,Math.ceil(duration*buf.sampleRate)),buf.sampleRate);
    const b=off.createBuffer(buf.numberOfChannels,off.length,buf.sampleRate);
    for(let ch=0;ch<buf.numberOfChannels;ch++)b.copyToChannel(buf.getChannelData(ch).slice(Math.floor(start*buf.sampleRate),Math.floor((start+duration)*buf.sampleRate)),ch);
-   const src=off.createBufferSource();src.buffer=b;src.connect(off.destination);src.start();const rendered=await off.startRendering();return blobToBase64(new Blob([audioBufferToWav(rendered)],{type:'audio/wav'}));
+   const src=off.createBufferSource();src.buffer=b;src.connect(off.destination);src.start();const rendered=await off.startRendering();
+   const peaks=makeWavePeaks(rendered.getChannelData(0));
+   const data=blobToBase64(new Blob([audioBufferToWav(rendered)],{type:'audio/wav'}));
+   return {data,peaks,sourceDuration:rendered.duration};
   };
-  const left=await makePart(trim,local),right=await makePart(cut,cl.duration-local);
+  const [left,right]=await Promise.all([makePart(trim,local),makePart(cut,cl.duration-local)]);
   pushHistory();
-  const base={...cl,trimStart:0,type:'audio/wav'};
-  project.tracks[ti].clips.splice(ci,1,{...base,name:cl.name+' A',data:left,duration:local},{...base,name:cl.name+' B',data:right,duration:cl.duration-local,offset:(cl.offset||0)+local});
+  const base={...cl,trimStart:0,trimEnd:0,type:'audio/wav'};
+  project.tracks[ti].clips.splice(ci,1,
+   {...base,name:cl.name+' A',data:left.data,peaks:left.peaks,sourceDuration:left.sourceDuration,duration:local},
+   {...base,name:cl.name+' B',data:right.data,peaks:right.peaks,sourceDuration:right.sourceDuration,duration:cl.duration-local,offset:(cl.offset||0)+local});
   render();persist();say('Клип разрезан по курсору.');
  }catch(e){say('Не удалось разрезать клип: '+e.message)}
 }
