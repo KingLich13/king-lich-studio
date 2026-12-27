@@ -1917,7 +1917,7 @@ function beginRecordingPreview(track,offset,startedAt=ctx.currentTime){
  if(recordingPreview.offset<=.001){const viewport=document.querySelector('.timeline-main .track-lanes-viewport');if(viewport)viewport.scrollLeft=0;$('timeline').scrollLeft=0}
  recordingUiTimer=setInterval(()=>{
   if(!recordingPreview||recordingPreview.clip!==clip)return;
-  const elapsed=Math.max(.05,ctx.currentTime-recordingPreview.startedAt);clip.duration=elapsed;
+  const elapsed=Math.max(0,audibleContextTime()-recordingPreview.startedAt);clip.duration=Math.max(.05,elapsed);
   if(analyser){const data=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(data);let peak=0;for(let n=0;n<data.length;n++)peak=Math.max(peak,Math.abs(data[n]));clip.peaks.push(peak)}
   if(clip.peaks.length>8192)clip.peaks.splice(0,clip.peaks.length-8192);
   const ti=project.tracks.indexOf(track),ci=track.clips.indexOf(clip),el=ti>=0&&ci>=0?document.querySelector('.clip[data-track="'+ti+'"][data-clip="'+ci+'"]'):null;
@@ -1934,7 +1934,7 @@ function beginRecordingPreview(track,offset,startedAt=ctx.currentTime){
     g.stroke();
    }
   }
-  const pos=recordingPreview.offset+elapsed,p=$('playhead');if(p){p.style.left=(pos*8*zoom)+'px';p.style.transform='none'}$('clock').textContent=fmt(pos);
+  const pos=recordingPreview.offset+elapsed,p=$('playhead');if(p){p.style.left=(pos*8*zoom)+'px';p.style.transform='none'}playOffset=pos;$('clock').textContent=fmt(pos);
   if(Math.abs(elapsed-Math.round(elapsed))<.15)updateTimelineExtent();
  },16);
  return clip;
