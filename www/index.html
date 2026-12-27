@@ -877,7 +877,7 @@ body.marquee-active{overflow:hidden!important;user-select:none!important;-webkit
 </style>
 
 <style id="kls-pointer-gesture-v4">
-#tracks>.playhead .playhead-handle{position:absolute!important;top:-10px!important;left:50%!important;right:auto!important;margin:0!important;transform:translateX(-50%)!important;z-index:40!important}
+#tracks>.playhead .playhead-handle{position:absolute!important;top:0!important;left:50%!important;right:auto!important;margin:0!important;transform:translateX(-50%)!important;z-index:40!important}
 #tracks,.timeline-main .track-lanes-viewport,#tracks .clip{touch-action:none!important}
 .clip-drag-preview{position:fixed!important;display:block!important;visibility:visible!important;pointer-events:none!important;z-index:2147483647!important;opacity:.68!important;transform:none!important}
 </style>
@@ -1538,12 +1538,19 @@ function installGroupClipDrag(){
   if(dest<0||!project.tracks[dest])error='Отпусти клип внутри дорожки.';
   else if(plans.some(p=>p.track<0||p.track>=project.tracks.length))error='Для переноса группы не хватает дорожек.';
   const movingSet=new Set(moving.map(x=>x.clip));
-  if(!error)for(const p of plans){const test={...p.entry.clip,offset:p.offset};if(project.tracks[p.track].clips.some(c=>!movingSet.has(c)&&overlap(test,c))){error='Перенос отменён: целевой участок занят. Наложение клипов запрещено.';break}}
-  if(!error)for(let i=0;i<plans.length;i++)for(let j=i+1;j<plans.length;j++){if(plans[i].track===plans[j].track&&overlap({...plans[i].entry.clip,offset:plans[i].offset},{...plans[j].entry.clip,offset:plans[j].offset})){error='Перенос отменён: выбранные клипы столкнутся друг с другом.';break}}
+  const replaceSet=new Set();
+  if(!error)for(const p of plans){
+   const test={...p.entry.clip,offset:p.offset};
+   project.tracks[p.track].clips.forEach(c=>{if(!movingSet.has(c)&&overlap(test,c))replaceSet.add(c)});
+  }
+  if(!error)for(let i=0;i<plans.length;i++)for(let j=i+1;j<plans.length;j++){
+   if(plans[i].track===plans[j].track&&overlap({...plans[i].entry.clip,offset:plans[i].offset},{...plans[j].entry.clip,offset:plans[j].offset})){error='Перенос отменён: выбранные клипы столкнутся друг с другом.';break}
+  }
   if(error)say(error);
   else if(plans.length){
    pushHistory();
    moving.forEach(x=>{const owner=project.tracks[x.track],ix=owner.clips.indexOf(x.clip);if(ix>=0)owner.clips.splice(ix,1)});
+   replaceSet.forEach(c=>{project.tracks.forEach(t=>{const ix=t.clips.indexOf(c);if(ix>=0)t.clips.splice(ix,1)})});
    plans.forEach(p=>{p.entry.clip.offset=p.offset;project.tracks[p.track].clips.push(p.entry.clip)});
    plans.forEach(p=>project.tracks[p.track].clips.sort((x,y)=>(Number(x.offset)||0)-(Number(y.offset)||0)));
    activeTrack=dest;render();
