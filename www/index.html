@@ -1538,7 +1538,7 @@ function installGroupClipDrag(){
  let active=null,skipClick=false;
  const laneAt=(x,y)=>document.elementFromPoint(x,y)?.closest?.('.lane')||null;
  const trackIndexForLane=lane=>{const row=lane?.closest?.('.track[data-track]');return row?Number(row.dataset.track):-1};
- const clear=()=>{if(!active)return;document.removeEventListener('pointermove',move,true);document.removeEventListener('pointerup',up,true);document.removeEventListener('pointercancel',cancel,true);document.querySelectorAll('.lane.drop-target').forEach(n=>n.classList.remove('drop-target'));active.entries.forEach(x=>x.el?.classList.remove('group-moving'));active.preview?.remove();document.body.classList.remove('clip-cross-dragging');active=null};
+ const clear=()=>{if(!active)return;window.removeEventListener('pointermove',move,true);window.removeEventListener('pointerup',up,true);window.removeEventListener('pointercancel',cancel,true);document.querySelectorAll('.lane.drop-target').forEach(n=>n.classList.remove('drop-target'));active.entries.forEach(x=>x.el?.classList.remove('group-moving'));active.preview?.remove();document.body.classList.remove('clip-cross-dragging');active=null};
  const createPreview=a=>{
   const source=a.entries[0]?.el;if(!source)return;
   const rect=source.getBoundingClientRect(),wrap=document.createElement('div'),clone=source.cloneNode(true);
@@ -1567,7 +1567,7 @@ function installGroupClipDrag(){
   const a=active;if(!a||e.pointerId!==a.id)return;
   const dx=e.clientX-a.x,dy=e.clientY-a.y;if(!a.dragging&&Math.hypot(dx,dy)>4){a.mode=Math.abs(dx)>=Math.abs(dy)*.8?'horizontal':'cross';beginDrag(a)}
   if(!a.dragging)return;e.preventDefault();
-  if(a.preview){a.preview.style.setProperty('left',Math.max(0,Math.min(innerWidth-a.preview.offsetWidth,e.clientX-a.grabX))+'px','important');a.preview.style.setProperty('top',Math.max(0,Math.min(innerHeight-a.preview.offsetHeight,e.clientY-a.grabY))+'px','important')}
+  if(a.preview){a.preview.style.setProperty('left',(e.clientX-a.grabX)+'px','important');a.preview.style.setProperty('top',(e.clientY-a.grabY)+'px','important')}
   document.querySelectorAll('.lane.drop-target').forEach(n=>n.classList.remove('drop-target'));
   if(a.mode==='horizontal'){a.dest=a.startTrack;a.startLane?.classList.add('drop-target')}else{const lane=laneAt(e.clientX,e.clientY);a.dest=trackIndexForLane(lane);if(lane&&a.dest>=0)lane.classList.add('drop-target')}
  };
@@ -1626,7 +1626,7 @@ function installGroupClipDrag(){
   e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();const rect=el.getBoundingClientRect();
   active={id:e.pointerId,x:e.clientX,y:e.clientY,startTrack:ti,startLane:el.closest('.lane'),entries,dragging:false,mode:null,dest:ti,preview:null,grabX:Math.max(0,Math.min(rect.width,e.clientX-rect.left)),grabY:Math.max(0,Math.min(rect.height,e.clientY-rect.top))};
   try{host.setPointerCapture(e.pointerId)}catch(_){}
-  document.addEventListener('pointermove',move,{capture:true,passive:false});document.addEventListener('pointerup',up,true);document.addEventListener('pointercancel',cancel,true);
+  window.addEventListener('pointermove',move,{capture:true,passive:false});window.addEventListener('pointerup',up,true);window.addEventListener('pointercancel',cancel,true);
  },true);
 }
 /* AutoPitch: YIN note tracking + Phaze phase-vocoder pitch shifter.
@@ -1912,10 +1912,12 @@ function updatePlayhead(){
   knob=document.createElement('button');knob.type='button';knob.className='playhead-handle';knob.setAttribute('aria-label','Переместить курсор воспроизведения');knob.title='Зажми и перетащи курсор по таймлайну';
   let dragRaf=0,pendingX=null,dragRect=null;
   const finish=ev=>{if(dragRaf)cancelAnimationFrame(dragRaf);dragRaf=0;pendingX=null;try{if(knob.hasPointerCapture(ev.pointerId))knob.releasePointerCapture(ev.pointerId)}catch{}knob.removeEventListener('pointermove',move);knob.removeEventListener('pointerup',finish);knob.removeEventListener('pointercancel',finish)};
-  const move=ev=>{pendingX=ev.clientX;if(!dragRaf)dragRaf=requestAnimationFrame(()=>{dragRaf=0;if(pendingX===null)return;const viewport=document.querySelector('.timeline-main .track-lanes-viewport');if(!viewport)return;const x=pendingX-dragRect.left+viewport.scrollLeft;playOffset=Math.max(0,x/(8*zoom));p.style.left=(playOffset*8*zoom)+'px';$('clock').textContent=fmt(playOffset);pendingX=null})};
+  const move=ev=>{pendingX=ev.clientX;if(!dragRaf)dragRaf=requestAnimationFrame(()=>{dragRaf=0;if(pendingX===null)return;const viewport=document.querySelector('.timeline-main .track-lanes-viewport');if(!viewport)return;const x=pendingX-dragRect.left+viewport.scrollLeft;playOffset=Math.max(0,x/(8*zoom));p.style.left=(playOffset*8*zoom)+'px';knob.style.left=(playOffset*8*zoom)+'px';$('clock').textContent=fmt(playOffset);pendingX=null})};
   knob.addEventListener('pointerdown',e=>{if(e.button!==undefined&&e.button!==0)return;e.preventDefault();e.stopPropagation();const viewport=document.querySelector('.timeline-main .track-lanes-viewport');dragRect=(viewport||$('timeline')).getBoundingClientRect();knob.setPointerCapture(e.pointerId);knob.addEventListener('pointermove',move);knob.addEventListener('pointerup',finish);knob.addEventListener('pointercancel',finish)});
-  p.append(knob);
+  const ruler=document.querySelector('.timeline-main .ruler')||document.querySelector('.ruler');if(ruler){ruler.style.position='relative';ruler.append(knob)}else p.append(knob);
  }
+ const ruler=document.querySelector('.timeline-main .ruler')||document.querySelector('.ruler');if(ruler&&knob.parentElement!==ruler)ruler.append(knob);
+ knob.style.left=(playOffset*8*zoom)+'px';
 }
 // Read the audio output clock, not a JS timer. Where supported, map the
 // output timestamp back to the audio-context timeline so the cursor follows
@@ -1940,7 +1942,7 @@ function getPlaybackPosition(){
 function animatePlayhead(){
  if(!playing){playheadRaf=0;return}
  const pos=getPlaybackPosition(),p=$('playhead');
- if(p){p.style.left=(pos*8*zoom)+'px';}
+ if(p){p.style.left=(pos*8*zoom)+'px';const knob=p.querySelector('.playhead-handle');if(knob)knob.style.left=(pos*8*zoom)+'px';}
  const now=performance.now();if(now-lastPlayheadClock>50){$('clock').textContent=fmt(pos);lastPlayheadClock=now}
  playheadRaf=requestAnimationFrame(animatePlayhead);
 }
@@ -2374,6 +2376,8 @@ let panPointer=null,panX=0,panY=0,panMoved=false,suppressTimelineClick=false,mar
 // Robust marquee: track the pointer at window capture and keep the overlay above the workspace.
 const isEmptyTimelineTarget=target=>!target.closest('.clip,.trackInfo,.zoom-controls,.playhead-handle,.playhead,button,input,select,audio,.bottom-drawer,.ruler')&&(target.closest('.lane')||target.closest('.track-lanes-viewport')||target===timeline||target.closest('#tracks'));
 let marqueeActive=null,marqueeOverlay=null;
+const touchPointers=new Map();let pinchGesture=null;
+const pointerDistance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const finishMarquee=(e,cancelled=false)=>{
  if(!marqueeActive||marqueeActive.id!==e.pointerId)return;
  const r=marqueeOverlay?.getBoundingClientRect();
@@ -2387,7 +2391,17 @@ const finishMarquee=(e,cancelled=false)=>{
  marqueeOverlay?.remove();marqueeOverlay=null;marqueeActive=null;document.body.classList.remove('marquee-active');
 };
 window.addEventListener('pointerdown',e=>{
- if(!isEmptyTimelineTarget(e.target)||(e.button!==undefined&&e.button!==0)||marqueeActive)return;
+ if(e.pointerType==='touch'){
+  touchPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(touchPointers.size===2){
+   if(marqueeActive){marqueeOverlay?.remove();marqueeOverlay=null;marqueeActive=null;document.body.classList.remove('marquee-active')}
+   const pts=[...touchPointers.values()],viewport=document.querySelector('.timeline-main .track-lanes-viewport'),rect=viewport?.getBoundingClientRect();
+   pinchGesture={distance:pointerDistance(pts[0],pts[1]),zoom,anchorX:((pts[0].x+pts[1].x)/2)-(rect?.left||0)+(viewport?.scrollLeft||0),viewport};
+   panPointer=null;timeline.classList.remove('is-panning');e.preventDefault();return;
+  }
+  if(touchPointers.size>2)return;
+ }
+ if(!isEmptyTimelineTarget(e.target)||(e.button!==undefined&&e.button!==0)||marqueeActive||touchPointers.size>1)return;
  marqueeActive={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
  marqueeOverlay=document.createElement('div');marqueeOverlay.className='marquee-box';
  Object.assign(marqueeOverlay.style,{position:'fixed',display:'block',left:e.clientX+'px',top:e.clientY+'px',width:'0px',height:'0px',zIndex:'2147483646',pointerEvents:'none',boxSizing:'border-box'});
@@ -2395,22 +2409,27 @@ window.addEventListener('pointerdown',e=>{
  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
 },true);
 window.addEventListener('pointermove',e=>{
+ if(e.pointerType==='touch'&&touchPointers.has(e.pointerId))touchPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pinchGesture&&touchPointers.size>=2){
+  const pts=[...touchPointers.values()].slice(0,2),d=pointerDistance(pts[0],pts[1]);
+  if(d>0){const vp=pinchGesture.viewport,oldZoom=zoom;zoom=Math.max(.5,Math.min(5,pinchGesture.zoom*d/Math.max(1,pinchGesture.distance)));applyZoom();if(vp){const ratio=zoom/oldZoom;vp.scrollLeft=Math.max(0,pinchGesture.anchorX*ratio-(((pts[0].x+pts[1].x)/2)-vp.getBoundingClientRect().left));}}
+  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();return;
+ }
  const a=marqueeActive;if(!a||a.id!==e.pointerId||!marqueeOverlay)return;
  const dx=e.clientX-a.x,dy=e.clientY-a.y;if(Math.hypot(dx,dy)>4)a.moved=true;
  const left=Math.min(e.clientX,a.x),top=Math.min(e.clientY,a.y),width=Math.abs(dx),height=Math.abs(dy);
  marqueeOverlay.style.left=left+'px';marqueeOverlay.style.top=top+'px';marqueeOverlay.style.width=width+'px';marqueeOverlay.style.height=height+'px';
  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
 },{capture:true,passive:false});
-window.addEventListener('pointerup',e=>finishMarquee(e,false),true);
-window.addEventListener('pointercancel',e=>finishMarquee(e,true),true);
+window.addEventListener('pointerup',e=>{if(e.pointerType==='touch'){touchPointers.delete(e.pointerId);if(touchPointers.size<2)pinchGesture=null}finishMarquee(e,false)},true);
+window.addEventListener('pointercancel',e=>{if(e.pointerType==='touch'){touchPointers.delete(e.pointerId);if(touchPointers.size<2)pinchGesture=null}finishMarquee(e,true)},true);
 
 timeline.addEventListener('pointerdown',e=>{if(marqueePointer!==null)return;if(e.target.closest('.clip,.trackInfo,.zoom-controls,.playhead-handle,.playhead,button,input,select,audio,.bottom-drawer'))return;if(!(e.target.closest('.ruler')||e.target.closest('.lane')||e.target.closest('.track-lanes-viewport')||e.target===timeline||e.target.closest('#tracks')))return;panPointer=e.pointerId;panX=e.clientX;panY=e.clientY;panMoved=false;timeline.classList.add('is-panning');try{timeline.setPointerCapture(e.pointerId)}catch{}e.preventDefault()});
 timeline.addEventListener('pointermove',e=>{if(panPointer!==e.pointerId)return;const dx=e.clientX-panX,dy=e.clientY-panY;if(Math.abs(dx)+Math.abs(dy)>2)panMoved=true;const laneViewport=document.querySelector('.timeline-main .track-lanes-viewport');if(laneViewport){laneViewport.scrollLeft-=dx;laneViewport.scrollTop-=dy}panX=e.clientX;panY=e.clientY;e.preventDefault()});
 const finishPan=e=>{if(panPointer!==e.pointerId)return;try{if(timeline.hasPointerCapture(e.pointerId))timeline.releasePointerCapture(e.pointerId)}catch{}panPointer=null;timeline.classList.remove('is-panning');if(panMoved){suppressTimelineClick=true;setTimeout(()=>suppressTimelineClick=false,80)}};
 timeline.addEventListener('pointerup',finishPan);timeline.addEventListener('pointercancel',finishPan);
 timeline.addEventListener('click',e=>{if(suppressTimelineClick){e.preventDefault();e.stopPropagation();return}if(e.target.closest('.clip,.trackInfo,.zoom-controls'))return;if(e.target.closest('.ruler')||e.target.closest('.lane'))seekTimeline(e.clientX)});
-timeline.addEventListener('touchstart',e=>{if(e.touches.length===2){panPointer=null;timeline.classList.remove('is-panning');pinchDistance=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);pinchZoom=zoom}},{passive:true});
-timeline.addEventListener('touchmove',e=>{if(e.touches.length===2&&pinchDistance>0){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);zoom=pinchZoom*d/pinchDistance;applyZoom();e.preventDefault()}},{passive:false});timeline.addEventListener('touchend',e=>{if(e.touches.length<2)pinchDistance=0},{passive:true});
+// Pinch zoom is handled by the unified Pointer Events gesture above.
 
 installGroupClipDrag();
 $('importBeatBtn').onclick=()=>$('beatFile').click();
@@ -2586,3 +2605,9 @@ load();window.addEventListener('load',()=>setTimeout(()=>document.getElementById
 
 <!-- trigger-android-apk-after-restoring-workflow -->
 <!-- APK build trigger: clipped playhead handle at grid boundary -->
+
+/* Playhead grip sits on the ruler/time scale, directly above its vertical line. */
+.timeline-main .ruler{position:relative!important;overflow:visible!important}
+.timeline-main .ruler .playhead-handle{position:absolute!important;top:4px!important;left:0;transform:translateX(-50%)!important;width:19px!important;height:19px!important;min-width:19px!important;padding:0!important;z-index:80!important;pointer-events:auto!important;touch-action:none!important}
+#tracks>.playhead .playhead-handle{display:none!important}
+.clip{touch-action:none!important}
