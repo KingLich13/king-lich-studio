@@ -1564,10 +1564,11 @@ function autoPitchNearestScaleNote(midi,key,scale){
  }
  return best;
 }
-function autoPitchDetectYin(signal,rate,frameSize=1024,hop=512){
+async function autoPitchDetectYin(signal,rate,frameSize=1024,hop=512,onProgress){
  const minLag=Math.max(8,Math.floor(rate/1000)),maxLag=Math.min(Math.floor(rate/65),frameSize-2),frames=[];
  const total=Math.max(0,Math.floor((signal.length-frameSize)/hop)+1);
  for(let f=0;f<total;f++){
+  if(f%16===0){onProgress?.(total?f/total:1);await new Promise(resolve=>setTimeout(resolve,0))}
   const start=f*hop;let rms=0;
   for(let i=0;i<frameSize;i++){const x=signal[start+i];rms+=x*x}
   rms=Math.sqrt(rms/frameSize);
@@ -1599,7 +1600,7 @@ async function autoPitchBuildMono(buffer){
 }
 async function autoPitchRender(source,settings,onProgress){
  const {mono,rate}=await autoPitchBuildMono(source),frameSize=1024,hop=512;
- const detected=autoPitchDetectYin(mono,rate,frameSize,hop);
+ const detected=await autoPitchDetectYin(mono,rate,frameSize,hop,pct=>onProgress?.(Math.round(pct*65),'Анализирую высоту нот…'));
  if(!detected.some(x=>x.frequency&&x.confidence>.45))throw new Error('Не удалось уверенно определить ноты. Проверь, что в клипе есть чистый вокал без нескольких голосов одновременно.');
  const strength=Math.max(0,Math.min(1,settings.amount/100)),speed=Math.max(0,Math.min(100,settings.speed));
  const retuneMs=120-speed*1.12,alpha=1-Math.exp(-(hop/rate)/(retuneMs/1000));
