@@ -41,6 +41,28 @@ jobs:
           s=p.read_text().replace('android:icon="@drawable/ic_launcher_legacy"','android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"')
           p.write_text(s)
           PY
+      - name: Configure Android 12+ native launch screen
+        run: |
+          mkdir -p android/app/src/main/res/values-v31
+          cat > android/app/src/main/res/values-v31/styles.xml <<'XML'
+          <resources>
+            <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+              <item name="windowSplashScreenBackground">#080505</item>
+              <item name="windowSplashScreenAnimatedIcon">@drawable/splash</item>
+              <item name="windowSplashScreenAnimationDuration">0</item>
+              <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+            </style>
+          </resources>
+          XML
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('android/app/src/main/res/values/styles.xml')
+          if p.exists():
+              s=p.read_text()
+              if 'AppTheme.NoActionBarLaunch' not in s:
+                  s=s.replace('</resources>', '  <style name="AppTheme.NoActionBarLaunch" parent="AppTheme.NoActionBar" />\\n</resources>')
+                  p.write_text(s)
+          PY
       - name: Add Android audio permissions
         run: |
           python3 - <<'PY'
