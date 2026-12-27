@@ -911,7 +911,7 @@ function openDrawer(mode,trackIndex=activeTrack){
 
 function uid(){return 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 function ensureTrack(){if(!project.tracks.length)addTrack('Вокал 1');}
-function applyZoom(){zoom=Math.max(.5,Math.min(3,zoom));$('timeline').style.setProperty('--zoom',zoom);$('zoomValue').textContent=Math.round(zoom*100)+'%';render();updatePlayhead();$('timeline').scrollLeft=Math.max(0,$('timeline').scrollLeft)}
+function applyZoom(){zoom=Math.max(.5,Math.min(5,zoom));$('timeline').style.setProperty('--zoom',zoom);$('zoomValue').textContent=Math.round(zoom*100)+'%';render();updatePlayhead();$('timeline').scrollLeft=Math.max(0,$('timeline').scrollLeft)}
 function closeTrackMenu(){document.querySelectorAll('.track-action-popover').forEach(el=>el.remove());if(trackMenuOutside)document.removeEventListener('pointerdown',trackMenuOutside,true);trackMenuOutside=null}
 let trackMenuOutside=null;
 function openTrackMenu(i,anchor){
@@ -1041,7 +1041,7 @@ function updateTimelineExtent(){
  const timeline=$('timeline'),ruler=timeline.querySelector('.ruler'),tracks=$('tracks');if(!ruler||!tracks)return;
  let end=0;(project.tracks||[]).forEach(t=>(t.clips||[]).forEach(c=>{end=Math.max(end,(Number(c.offset)||0)+(Number(c.duration)||0))}));
  end=Math.max(60,end);end=Math.ceil((end+8)/10)*10;
- const pxPerSec=8*zoom,majorStep=10,minorStep=zoom>=2.4?1:zoom>=1.6?2:zoom>=1.1?2.5:5;
+ const pxPerSec=8*zoom,majorStep=10,minorStep=zoom>=4?.5:zoom>=2.4?1:zoom>=1.6?2:zoom>=1.1?2.5:5;
  const head=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--track-head'))||150;
  const intervals=Math.ceil(end/minorStep),laneWidth=Math.max(840,Math.ceil(end*pxPerSec)+24),totalWidth=head+laneWidth;
  const set=(el,key,value)=>el.style.setProperty(key,value,'important');
