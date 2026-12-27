@@ -1968,6 +1968,12 @@ function installStructuralTrackRail(){
  const oldRender=render;
  render=function(){
   oldRender();
+  const firstLane=tracks.querySelector(':scope > .track .lane');
+  const laneWidth=Math.max(840,parseFloat(firstLane?.style.width)||840);
+  tracks.style.setProperty('width',laneWidth+'px','important');tracks.style.setProperty('min-width',laneWidth+'px','important');
+  tracks.querySelectorAll(':scope > .track').forEach(row=>{row.style.setProperty('width',laneWidth+'px','important');row.style.setProperty('min-width',laneWidth+'px','important')});
+  const ruler=main.querySelector('.ruler');
+  if(ruler){ruler.style.setProperty('width',laneWidth+'px','important');ruler.style.setProperty('min-width',laneWidth+'px','important');const count=ruler.children.length;const step=count?laneWidth/count:40;ruler.style.setProperty('grid-template-columns','repeat('+count+','+step+'px)','important')}
   headers.innerHTML='';
   tracks.querySelectorAll(':scope > .track').forEach(row=>{
    const info=row.querySelector(':scope > .trackInfo');
