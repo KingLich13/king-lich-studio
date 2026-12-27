@@ -1547,6 +1547,19 @@ function installGroupClipDrag(){
   wrap.style.setProperty('position','fixed','important');wrap.style.setProperty('left',(a.x-a.grabX)+'px','important');wrap.style.setProperty('top',(a.y-a.grabY)+'px','important');wrap.style.setProperty('z-index','2147483647','important');wrap.style.setProperty('opacity','.68','important');wrap.style.setProperty('pointer-events','none','important');
   clone.classList.remove('selected','group-moving');clone.querySelectorAll('audio,button,input').forEach(n=>n.remove());
   clone.style.setProperty('position','relative','important');clone.style.setProperty('display','block','important');clone.style.setProperty('left','0','important');clone.style.setProperty('top','0','important');clone.style.setProperty('right','auto','important');clone.style.setProperty('bottom','auto','important');clone.style.setProperty('width','100%','important');clone.style.setProperty('height','100%','important');clone.style.setProperty('min-width','0','important');clone.style.setProperty('max-width','none','important');clone.style.setProperty('margin','0','important');clone.style.setProperty('transform','none','important');clone.style.setProperty('opacity','1','important');clone.style.setProperty('pointer-events','none','important');
+  /* cloneNode does not copy canvas pixels. Copy every waveform bitmap exactly,
+     otherwise the drag ghost becomes a blank rectangle on Android. */
+  const sourceCanvases=[...source.querySelectorAll('canvas')],ghostCanvases=[...clone.querySelectorAll('canvas')];
+  sourceCanvases.forEach((original,index)=>{
+   const ghost=ghostCanvases[index];if(!ghost)return;
+   ghost.width=original.width;ghost.height=original.height;
+   ghost.style.width=original.style.width||getComputedStyle(original).width;
+   ghost.style.height=original.style.height||getComputedStyle(original).height;
+   const waveContext=ghost.getContext('2d');
+   if(waveContext&&original.width&&original.height){try{waveContext.drawImage(original,0,0)}catch{}}
+  });
+  clone.style.setProperty('overflow','hidden','important');
+  clone.querySelectorAll('.wave').forEach(w=>{w.style.setProperty('opacity','1','important');w.style.setProperty('visibility','visible','important')});
   wrap.append(clone);a.preview=wrap;document.body.append(wrap);
  };
  const beginDrag=a=>{if(a.dragging)return;a.dragging=true;a.entries.forEach(x=>x.el?.classList.add('group-moving'));createPreview(a);document.body.classList.add('clip-cross-dragging')};
