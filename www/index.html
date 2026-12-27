@@ -210,8 +210,9 @@ header .sub{font-size:8px;letter-spacing:.7px}
 .track-tools .menu-open{color:#d8c28e}
 #tracks .trackInfo strong{max-width:100%}
 .clip{touch-action:pan-y;user-select:none}
-.clip .clip-handle{position:absolute;top:0;bottom:0;width:9px;background:#fff3;z-index:2;touch-action:none}
-.clip .clip-handle.left{left:0;cursor:ew-resize}.clip .clip-handle.right{right:0;cursor:ew-resize}
+.clip .clip-handle{position:absolute;top:auto;bottom:-6px;width:16px;height:16px;border-radius:50%;background:#d8b45e;border:2px solid #ffe6a5;box-shadow:0 0 8px #000d,0 0 5px #f0c96b;z-index:12;touch-action:none;cursor:ew-resize}
+.clip .clip-handle.left{left:-6px}.clip .clip-handle.right{right:-6px}
+.clip .clip-handle:active{transform:scale(1.12);background:#ffe2a0}
 .clip.selected{outline:2px solid #f2d58b;outline-offset:1px}
 .playhead{position:absolute;top:29px;bottom:0;width:1px;background:#fff0b3;box-shadow:0 0 7px #f4d68b;z-index:5;pointer-events:none;left:150px}
 .bottom-drawer{display:none;position:fixed;z-index:30;left:0;right:0;bottom:0;max-height:72dvh;overflow:auto;background:linear-gradient(160deg,#201910,#0b0b0b);border:1px solid #72572c;border-radius:14px 14px 0 0;padding:14px;box-shadow:0 -12px 40px #000b}
@@ -1035,7 +1036,8 @@ function showClipActionMenu(trackIndex,clipIndex){
    const btn=e.target.closest('button[data-action]');if(!btn)return;
    const ti=Number(modal.dataset.track),ci=Number(modal.dataset.clip),action=btn.dataset.action;
    modal.classList.remove('open');
-   if(action==='split')splitClipAtPlayhead(ti,ci);
+   if(action==='clipgain')openDrawer('clipgain',ti);
+   else if(action==='split')splitClipAtPlayhead(ti,ci);
    else if(action==='duplicate')duplicateClip(ti,ci);
    else if(action==='delete')deleteClip(ti,ci);
    else if(action==='noise')cleanClipNoise(ti,ci);
@@ -1043,7 +1045,7 @@ function showClipActionMenu(trackIndex,clipIndex){
   document.body.append(modal);
  }
  modal.dataset.track=String(trackIndex);modal.dataset.clip=String(clipIndex);
- modal.innerHTML='<div class="sheet" style="width:min(360px,100%);padding:18px;display:grid;gap:9px"><h3 style="margin:0 0 4px;font-size:15px;letter-spacing:1px">ДЕЙСТВИЯ С КЛИПОМ</h3><div style="font-size:11px;color:#aaa;margin-bottom:3px">Выбери действие для: '+String(clip.name||'Клип').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</div><button type="button" data-action="split" style="width:100%;padding:12px;text-align:left">✂ Разрезать по курсору</button><button type="button" data-action="duplicate" style="width:100%;padding:12px;text-align:left">⧉ Дублировать клип</button><button type="button" data-action="noise" style="width:100%;padding:12px;text-align:left;border-color:#6d8a50;color:#c8e6a0">✦ Устранить шумы · AI-free</button><button type="button" data-action="delete" class="danger" style="width:100%;padding:12px;text-align:left">⌫ Удалить клип</button><button type="button" data-action="cancel" style="width:100%;padding:10px;text-align:center">Отмена</button></div>';
+ modal.innerHTML='<div class="sheet" style="width:min(360px,100%);padding:18px;display:grid;gap:9px"><h3 style="margin:0 0 4px;font-size:15px;letter-spacing:1px">ДЕЙСТВИЯ С КЛИПОМ</h3><div style="font-size:11px;color:#aaa;margin-bottom:3px">Выбери действие для: '+String(clip.name||'Клип').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</div><button type="button" data-action="clipgain" style="width:100%;padding:12px;text-align:left">◖ Громкость</button><button type="button" data-action="split" style="width:100%;padding:12px;text-align:left">✂ Разрезать по курсору</button><button type="button" data-action="duplicate" style="width:100%;padding:12px;text-align:left">⧉ Дублировать клип</button><button type="button" data-action="noise" style="width:100%;padding:12px;text-align:left;border-color:#6d8a50;color:#c8e6a0">✦ Устранить шумы · AI-free</button><button type="button" data-action="delete" class="danger" style="width:100%;padding:12px;text-align:left">⌫ Удалить клип</button><button type="button" data-action="cancel" style="width:100%;padding:10px;text-align:center">Отмена</button></div>';
  modal.classList.add('open');
 }
 function updateTimelineExtent(){
@@ -1090,8 +1092,8 @@ function render(){
    el.addEventListener('click',e=>{if(holdOpened){e.preventDefault();e.stopImmediatePropagation();holdOpened=false}},true);el.style.left='calc('+((cl.offset||0)*8)+'px * var(--zoom,1))';el.style.width='max(calc(24px * var(--zoom,1)),calc('+(cl.duration*8)+'px * var(--zoom,1)))';
    const title=document.createElement('div');title.textContent=cl.recording?'● REC · '+fmt(cl.duration):cl.name;el.append(title);el.addEventListener('click',e=>{if(e.target.closest('audio,.clip-volume,.clip-handle'))return;if(mergeMode&&mergeFirst){if(mergeFirst.track===i&&mergeFirst.clip===j){say('Выбери другой клип этой же дорожки.');return}const first=mergeFirst,second={track:i,clip:j};mergeMode=false;mergeFirst=null;mergeClips(first,second);return}selectedClip={track:i,clip:j};selectedClips=[{track:i,clip:j}];document.querySelectorAll('.clip.selected').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');say('Выбран клип: '+cl.name)});
    const wave=document.createElement('canvas');wave.className='wave';wave.setAttribute('aria-label','Детальная аудиоволна');wave.style.width='100%';wave.style.display='block';wave.style.height='42px';const peaks=cl.peaks||[];drawClipWave(wave,peaks,Math.max(24,(Number(cl.duration)||0)*8*zoom));el.append(wave);if(peaks.length<512)hydrateClipWave(i,j,cl);
-   const volume=document.createElement('input');volume.type='range';volume.className='clip-volume';volume.min='-24';volume.max='12';volume.step='.5';volume.value=String(Number(cl.gainDb)||0);volume.title='Громкость клипа (dB)';let volumeHistory=false;volume.onpointerdown=()=>{if(!volumeHistory){pushHistory();volumeHistory=true}};volume.oninput=()=>{cl.gainDb=Number(volume.value);const node=livePlaybackNodes.get(i+':'+j);if(node?.clipLevel&&ctx)node.clipLevel.gain.setTargetAtTime(Math.pow(10,cl.gainDb/20),ctx.currentTime,.015)};volume.onchange=()=>{persist();volumeHistory=false};el.append(volume);
-   ['left','right'].forEach(side=>{const h=document.createElement('i');h.className='clip-handle '+side;h.title=side==='left'?'Обрезать начало':'Обрезать конец';el.append(h)});
+
+   ['left','right'].forEach(side=>{const h=document.createElement('i');h.className='clip-handle '+side;h.title=side==='left'?'Потяни точку вправо — обрезать начало':'Потяни точку влево — обрезать конец';h.setAttribute('role','slider');h.setAttribute('aria-label',h.title);el.append(h)});
    cl.fadeIn=Number(cl.fadeIn)||0;cl.fadeOut=Number(cl.fadeOut)||0;
    const fadeSvg=document.createElementNS('http://www.w3.org/2000/svg','svg');fadeSvg.setAttribute('class','clip-fade-visual');fadeSvg.setAttribute('viewBox','0 0 100 78');fadeSvg.setAttribute('preserveAspectRatio','none');
    const fadeInFill=document.createElementNS('http://www.w3.org/2000/svg','path'),fadeOutFill=document.createElementNS('http://www.w3.org/2000/svg','path'),fadeInLine=document.createElementNS('http://www.w3.org/2000/svg','path'),fadeOutLine=document.createElementNS('http://www.w3.org/2000/svg','path');
@@ -1372,7 +1374,12 @@ function ensureAudioContext(){if(!ctx){const AudioCtor=window.AudioContext||wind
 async function audioContext(){const c=ensureAudioContext();if(c.state==='suspended')await c.resume();return c}
 function cacheAudioBuffer(data,buffer){if(!data||!buffer)return;audioBufferCache.delete(data);audioBufferCache.set(data,Promise.resolve(buffer));while(audioBufferCache.size>32)audioBufferCache.delete(audioBufferCache.keys().next().value)}
 let decodeQueue=Promise.resolve();async function decodeCachedAudio(data){if(!data)throw new Error('Нет аудиоданных');if(audioBufferCache.has(data))return audioBufferCache.get(data);const c=ensureAudioContext();const task=decodeQueue.then(()=>c.decodeAudioData(Uint8Array.from(atob(data),ch=>ch.charCodeAt(0)).buffer));decodeQueue=task.catch(()=>{});audioBufferCache.set(data,task);while(audioBufferCache.size>6)audioBufferCache.delete(audioBufferCache.keys().next().value);task.catch(()=>audioBufferCache.delete(data));return task}
-function preloadProjectAudio(){/* Audio is decoded on demand at playback to avoid allocating every project buffer on mobile. */}
+function preloadProjectAudio(){
+ // Decode the main beat during idle time so the first Play tap is not blocked by a cold decode.
+ const beatClips=[];(project?.tracks||[]).forEach(t=>{if(String(t.type||'').toLowerCase()==='beat'||/^beat\s*[·:-]/i.test(t.name||''))(t.clips||[]).forEach(c=>{if(c.data)beatClips.push(c)})});
+ const prime=()=>beatClips.forEach(c=>{if(!audioBufferCache.has(c.data))decodeCachedAudio(c.data).catch(e=>console.warn('Beat preload:',e))});
+ if(typeof requestIdleCallback==='function')requestIdleCallback(prime,{timeout:1200});else setTimeout(prime,250);
+ }
 async function refreshMic(){try{await navigator.mediaDevices.getUserMedia({audio:true}).then(s=>s.getTracks().forEach(t=>t.stop()));const devices=await navigator.mediaDevices.enumerateDevices();const list=devices.filter(d=>d.kind==='audioinput');$('micSelect').innerHTML='';list.forEach((d,i)=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||'Микрофон '+(i+1);$('micSelect').append(o)});say(list.length?'Микрофоны доступны. Выбери нужный вход.':'Микрофон не найден.');}catch(e){say('Нет доступа к микрофону: '+e.message)}}
 async function autoCalibrateLatency(){
  const btn=$('autoCalibrateLatency'),status=$('latencyCalibrationStatus');
