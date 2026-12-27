@@ -1289,45 +1289,8 @@ function render(){
   const lane=document.createElement('div');lane.className='lane';lane.dataset.track=i;
   t.clips.forEach((cl,j)=>{
    const el=document.createElement('div');el.className='clip'+(cl.recording?' recording-clip':'');el.dataset.track=i;el.dataset.clip=j;el.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();showClipActionMenu(i,j)};
-   let holdTimer=0,holdStart=null,holdOpened=false;
-   /* Long-press drag a clip vertically to another track without changing its timeline offset. */
-   el.addEventListener('pointerdown',e=>{
-    if(cl.recording||e.button!==undefined&&e.button!==0||e.target.closest('input,audio,.clip-handle,.fade-handle'))return;
-    const touch=e.pointerType==='touch'||e.pointerType==='pen';
-    if(!touch)return;
-    const startX=e.clientX,startY=e.clientY,pid=e.pointerId;
-    let armed=false,dragging=false,ghost=null,dest=-1,done=false;
-    const cleanup=()=>{clearTimeout(timer);document.removeEventListener('pointermove',move,true);document.removeEventListener('pointerup',up,true);document.removeEventListener('pointercancel',cancel,true);ghost?.remove();document.querySelectorAll('.lane.drop-target').forEach(n=>n.classList.remove('drop-target'));};
-    const timer=setTimeout(()=>{armed=true;},360);
-    const move=ev=>{
-     if(ev.pointerId!==pid||done)return;
-     if(!dragging){
-      if(!armed){if(Math.hypot(ev.clientX-startX,ev.clientY-startY)>12)cleanup();return;}
-      dragging=true;clearTimeout(timer);pushHistory();
-      ghost=document.createElement('div');ghost.className='clip-drag-ghost';ghost.textContent=cl.name||'Аудиоклип';document.body.append(ghost);
-      document.body.classList.add('clip-cross-dragging');
-     }
-     ev.preventDefault();ghost.style.left=Math.min(innerWidth-150,Math.max(8,ev.clientX+12))+'px';ghost.style.top=Math.min(innerHeight-55,Math.max(8,ev.clientY+12))+'px';
-     document.querySelectorAll('.lane.drop-target').forEach(n=>n.classList.remove('drop-target'));
-     const under=document.elementFromPoint(ev.clientX,ev.clientY),laneUnder=under?.closest('.lane');
-     dest=laneUnder?Number(laneUnder.dataset.track):-1;
-     if(dest>=0)laneUnder.classList.add('drop-target');
-    };
-    const up=ev=>{
-     if(ev.pointerId!==pid||done)return;done=true;
-     if(dragging&&dest>=0&&dest!==i&&project.tracks[dest]){
-      const sourceTrack=project.tracks[i],targetTrack=project.tracks[dest],index=sourceTrack.clips.indexOf(cl);
-      if(index>=0){sourceTrack.clips.splice(index,1);targetTrack.clips.push(cl);targetTrack.clips.sort((a,b)=>(a.offset||0)-(b.offset||0));activeTrack=dest;selectedClip={track:dest,clip:targetTrack.clips.indexOf(cl)};selectedClips=[selectedClip];render();persist();say('Клип перенесён на дорожку «'+targetTrack.name+'». Время и обрезка сохранены.');}
-     }else if(dragging){say('Отпусти клип над другой дорожкой.');}
-     cleanup();document.body.classList.remove('clip-cross-dragging');
-    };
-    const cancel=ev=>{if(ev.pointerId!==pid)return;done=true;cleanup();document.body.classList.remove('clip-cross-dragging')};
-    document.addEventListener('pointermove',move,{capture:true,passive:false});document.addEventListener('pointerup',up,true);document.addEventListener('pointercancel',cancel,true);
-   },true);
-   el.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'&&e.pointerType!=='pen')return;if(e.target.closest('input,audio,.clip-handle'))return;holdOpened=false;holdStart={x:e.clientX,y:e.clientY};clearTimeout(holdTimer);holdTimer=setTimeout(()=>{holdOpened=true;showClipActionMenu(i,j)},550)});
-   el.addEventListener('pointermove',e=>{if(holdStart&&Math.hypot(e.clientX-holdStart.x,e.clientY-holdStart.y)>12){clearTimeout(holdTimer);holdStart=null}});
-   ['pointerup','pointercancel','pointerleave'].forEach(type=>el.addEventListener(type,()=>{clearTimeout(holdTimer);holdStart=null}));
-   el.addEventListener('click',e=>{if(holdOpened){e.preventDefault();e.stopImmediatePropagation();holdOpened=false}},true);el.style.left='calc('+((cl.offset||0)*8)+'px * var(--zoom,1))';el.style.width='max(calc(24px * var(--zoom,1)),calc('+(cl.duration*8)+'px * var(--zoom,1)))';
+   /* Long press is reserved for moving; clip actions are exposed by the bottom quick rail after a tap. */
+   el.style.left='calc('+((cl.offset||0)*8)+'px * var(--zoom,1))';el.style.width='max(calc(24px * var(--zoom,1)),calc('+(cl.duration*8)+'px * var(--zoom,1)))';
    const title=document.createElement('div');title.textContent=cl.recording?'● REC · '+fmt(cl.duration):cl.name;el.append(title);el.addEventListener('click',e=>{if(e.target.closest('audio,.clip-volume,.clip-handle'))return;if(mergeMode&&mergeFirst){if(mergeFirst.track===i&&mergeFirst.clip===j){say('Выбери другой клип этой же дорожки.');return}const first=mergeFirst,second={track:i,clip:j};mergeMode=false;mergeFirst=null;mergeClips(first,second);return}selectedClip={track:i,clip:j};selectedClips=[{track:i,clip:j}];document.querySelectorAll('.clip.selected').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');updateClipQuickBar();say('Выбран клип: '+cl.name)});
    const wave=document.createElement('canvas');wave.className='wave';wave.setAttribute('aria-label','Детальная аудиоволна');wave.style.width='calc(100% + 12px)';wave.style.marginLeft='-6px';wave.style.marginRight='-6px';wave.style.padding='0';wave.style.display='block';wave.style.height='42px';wave.style.flex='0 0 auto';const allPeaks=cl.peaks||[],sourceDuration=Math.max(Number(cl.sourceDuration)||((Number(cl.duration)||0)+(Number(cl.trimStart)||0)+(Number(cl.trimEnd)||0)),.001),trimFrom=Math.max(0,Math.floor((Number(cl.trimStart)||0)/sourceDuration*allPeaks.length)),visibleCount=Math.max(1,Math.ceil((Number(cl.duration)||0)/sourceDuration*allPeaks.length)),peaks=allPeaks.slice(trimFrom,Math.min(allPeaks.length,trimFrom+visibleCount));el.append(wave);requestAnimationFrame(()=>{if(wave.isConnected)drawClipWave(wave,peaks)});if(peaks.length<512)hydrateClipWave(i,j,cl);
 
