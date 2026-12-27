@@ -238,7 +238,7 @@ header .sub{font-size:8px;letter-spacing:.7px}
 .workspace-label{padding:4px 5px 2px}
 .timeline{border-radius:8px;isolation:isolate}
 .ruler{grid-template-columns:var(--track-head) repeat(12,minmax(90px,1fr));min-width:calc(var(--track-head) + 1080px)!important;width:max-content}
-.ruler:before{content:"ДОРОЖКИ / ВРЕМЯ";display:flex;align-items:center;padding-left:12px;position:sticky;left:0;z-index:5;background:#17130e;border-right:1px solid #5a4526;color:#cdb477;font:800 9px system-ui;letter-spacing:1px}
+.ruler:before{content:none!important;display:none!important;display:flex;align-items:center;padding-left:12px;position:sticky;left:0;z-index:5;background:#17130e;border-right:1px solid #5a4526;color:#cdb477;font:800 9px system-ui;letter-spacing:1px}
 #tracks{min-width:calc(var(--track-head) + 1080px)!important;width:max-content;background:transparent}
 .track{grid-template-columns:var(--track-head) minmax(1080px,1fr)!important;width:max-content!important;min-width:100%;min-height:112px}
 .trackInfo{width:var(--track-head);min-width:var(--track-head);position:sticky;left:0;z-index:3;background:linear-gradient(90deg,#1c1711,#11100e);border-right:1px solid #594526}
@@ -747,25 +747,26 @@ html,body{width:100%;max-width:100%;overflow:hidden}body{min-height:100dvh}heade
 .track-rail-footer{z-index:24!important}
 @media(min-width:651px){.timeline{--track-head:150px}}
 
-/* KLS STRUCTURAL RAIL: separate header column and timeline canvas */\n.timeline-main #tracks>.playhead{left:0!important}
-.timeline{display:grid!important;grid-template-columns:136px minmax(0,1fr)!important;grid-template-rows:auto minmax(180px,1fr) 34px!important;align-items:stretch!important;overflow:hidden!important;max-height:68vh!important;min-height:220px!important}
-.timeline>.track-rail{grid-column:1;grid-row:1/4;display:flex;flex-direction:column;min-width:0;min-height:0;background:#11100e;border:1px solid #806334;z-index:5}
-.track-rail .track-rail-heading{height:30px;flex:0 0 30px;display:flex;align-items:center;padding:0 8px;color:#c9a65f;font-size:9px;letter-spacing:.7px;border-bottom:1px solid #49391f}
+/* KLS STRUCTURAL RAIL: separate header column and timeline canvas */\n:root{--kls-track-row:124px}
+.timeline-main #tracks>.playhead{left:0!important}
+.timeline{display:grid!important;grid-template-columns:136px minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;align-items:stretch!important;overflow:hidden!important;max-height:68vh!important;min-height:220px!important}
+.timeline>.track-rail{grid-column:1;grid-row:1;display:flex;flex-direction:column;min-width:0;min-height:0;background:#11100e;border:1px solid #806334;z-index:5}
+.track-rail .track-rail-heading{height:30px;flex:0 0 30px;display:block;padding:0;border-bottom:1px solid #49391f;background:#11100e}
 .track-rail .track-headers-viewport{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#806334 #15120e}
 .track-rail #trackHeaders{min-height:100%;width:100%}
-.track-rail .trackInfo{position:relative!important;left:auto!important;width:100%!important;min-width:0!important;max-width:none!important;min-height:116px;box-sizing:border-box;background:#11100e!important;border:0!important;border-bottom:1px solid #30291e!important;border-right:1px solid #806334!important;box-shadow:none!important;overflow:hidden}
+.track-rail .trackInfo{position:relative!important;left:auto!important;width:100%!important;min-width:0!important;max-width:none!important;min-height:0!important;box-sizing:border-box;background:#11100e!important;border:0!important;border-bottom:1px solid #30291e!important;border-right:1px solid #806334!important;box-shadow:none!important;overflow:hidden}
 .track-rail .trackInfo strong{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .track-rail .track-rail-footer{position:static!important;left:auto!important;bottom:auto!important;flex:0 0 30px;width:100%!important;min-width:0!important;height:30px!important;margin:0!important;padding:3px!important;border:0!important;border-top:1px solid #806334!important;box-shadow:none!important}
 .timeline>.timeline-main{grid-column:2;grid-row:1/4;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
 .timeline-main>.ruler{flex:0 0 30px;height:30px;overflow:hidden}
 .timeline-main>.track-lanes-viewport{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#806334 #15120e}
 .timeline-main #tracks{position:relative!important;display:block!important;min-height:100%;background:none!important}
-.timeline-main #tracks>.track{display:block!important;width:max-content!important;min-width:100%!important;min-height:116px;box-sizing:border-box;border-bottom:1px solid #30291e}
+.timeline-main #tracks>.track{display:block!important;width:max-content!important;min-width:100%!important;min-height:var(--kls-track-row)!important;box-sizing:border-box;border-bottom:1px solid #30291e}
 .timeline-main #tracks .trackInfo{display:none!important}
-.timeline-main #tracks .lane{display:block!important;min-height:116px;box-sizing:border-box;overflow:hidden!important}
+.timeline-main #tracks .lane{display:block!important;min-height:var(--kls-track-row)!important;box-sizing:border-box;overflow:hidden!important}
 .timeline-main #tracks>.playhead{top:0!important;bottom:0!important;z-index:20!important}
 .timeline:before,.timeline:after{display:none!important;content:none!important}
-@media(max-width:650px){.timeline{grid-template-columns:136px minmax(0,1fr)!important;max-height:68vh!important}.track-rail .trackInfo{min-height:116px}.timeline-main #tracks>.track{min-height:116px}.timeline-main #tracks .lane{min-height:116px}}
+@media(max-width:650px){:root{--kls-track-row:100px}.timeline{grid-template-columns:136px minmax(0,1fr)!important;max-height:none!important;min-height:0!important}.track-rail .trackInfo{min-height:0!important}.timeline-main #tracks>.track{min-height:100px!important}.timeline-main #tracks .lane{min-height:100px!important}}
 
 </style></head>
 <body>
@@ -1974,7 +1975,7 @@ function installStructuralTrackRail(){
  const timeline=$('timeline');if(!timeline||timeline.dataset.railReady==='1')return;
  const ruler=timeline.querySelector('.ruler'),tracks=$('tracks'),footer=timeline.querySelector('.track-rail-footer');
  if(!ruler||!tracks||!footer)return;
- const rail=document.createElement('aside');rail.className='track-rail';rail.innerHTML='<div class="track-rail-heading">ДОРОЖКИ</div><div class="track-headers-viewport"><div id="trackHeaders"></div></div>';
+ const rail=document.createElement('aside');rail.className='track-rail';rail.innerHTML='<div class="track-rail-heading" aria-hidden="true"></div><div class="track-headers-viewport"><div id="trackHeaders"></div></div>';
  const main=document.createElement('div');main.className='timeline-main';
  const viewport=document.createElement('div');viewport.className='track-lanes-viewport';
  timeline.insertBefore(rail,ruler);timeline.insertBefore(main,ruler);
@@ -1996,10 +1997,10 @@ function installStructuralTrackRail(){
   headers.innerHTML='';
   tracks.querySelectorAll(':scope > .track').forEach(row=>{
    const info=row.querySelector(':scope > .trackInfo');
-   if(info){info.style.minHeight=(row.offsetHeight||116)+'px';headers.append(info)}
+   if(info){info.style.minHeight='0';headers.append(info)}
   });
   tracks.querySelectorAll(':scope > .track').forEach(row=>{row.style.width='max-content';row.style.minWidth='100%';const lane=row.querySelector('.lane');if(lane){lane.style.width=Math.max(840,Number.parseFloat(lane.style.width)||840)+'px';lane.style.minWidth=lane.style.width}});
-  requestAnimationFrame(()=>{const rows=[...tracks.querySelectorAll(':scope > .track')];rows.forEach((row,i)=>{const h=Math.max(116,row.offsetHeight);const info=headers.children[i];if(info)info.style.height=h+'px';row.style.height=h+'px';const lane=row.querySelector('.lane');if(lane)lane.style.height=h+'px'})});
+  requestAnimationFrame(()=>{const rows=[...tracks.querySelectorAll(':scope > .track')];rows.forEach((row,i)=>{const h=Math.round(row.getBoundingClientRect().height);const info=headers.children[i];if(info){info.style.height=h+'px';info.style.minHeight='0'}row.style.height=h+'px';const lane=row.querySelector('.lane');if(lane)lane.style.height=h+'px'})});
  };
  // Reorder by long-pressing a header; lane rows and headers are moved together by project order.
  let press=null,timer=0;
