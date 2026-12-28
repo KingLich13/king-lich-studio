@@ -1648,13 +1648,15 @@ function installGroupClipDrag(){
  const cancel=e=>{if(active&&e.pointerId===active.id)clear()};
  host.addEventListener('click',e=>{if(skipClick&&e.target.closest('.clip')){skipClick=false;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation()}},true);
  host.addEventListener('contextmenu',e=>{if(e.target.closest('.clip')){e.preventDefault();e.stopPropagation()}},true);
- host.addEventListener('pointerdown',e=>{
-  const el=e.target.closest?.('.clip[data-track][data-clip]');if(!el||e.button!==0||e.target.closest('input,audio,.clip-handle,.fade-handle,.fade-readout,.clip-volume'))return;
+ window.addEventListener('pointerdown',e=>{
+  const candidate=e.target.closest?.('.clip[data-track][data-clip]');if(!candidate||!host.contains(candidate))return;
+  const el=candidate;if(e.button!==0||e.target.closest('input,audio,.clip-handle,.fade-handle,.fade-readout,.clip-volume'))return;
   const ti=Number(el.dataset.track),ci=Number(el.dataset.clip),group=selectedClips.length>1&&selectedClips.some(x=>x.track===ti&&x.clip===ci),refs=group?selectedClips:[{track:ti,clip:ci}];
   const entries=refs.map(x=>{const track=project.tracks[x.track],clip=track?.clips[x.clip];return track&&clip?{clip,offset:Number(clip.offset)||0,el:host.querySelector('.clip[data-track="'+x.track+'"][data-clip="'+x.clip+'"]')}:null}).filter(Boolean);if(!entries.length)return;
   e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();const rect=el.getBoundingClientRect();
   active={id:e.pointerId,x:e.clientX,y:e.clientY,startTrack:ti,startLane:el.closest('.lane'),entries,anchorEl:el,dragging:false,mode:null,dest:ti,preview:null,grabX:Math.max(0,Math.min(rect.width,e.clientX-rect.left)),grabY:Math.max(0,Math.min(rect.height,e.clientY-rect.top))};
-  try{host.setPointerCapture(e.pointerId)}catch(_){}
+  // Do not capture the pointer on the tracks container: on Android WebView this can
+  // retarget touch moves and break both horizontal and cross-track dragging.
   window.addEventListener('pointermove',move,{capture:true,passive:false});window.addEventListener('pointerup',up,true);window.addEventListener('pointercancel',cancel,true);
  },true);
 }
