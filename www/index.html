@@ -1392,51 +1392,76 @@ function render(){
    // Trim handles own their complete pointer gesture; they do not share the
    // clip-move handler. This avoids WebView touch-target/capture ambiguity.
    const bindTrimHandle=(handle,side)=>{
-    handle.addEventListener('pointerdown',e=>{
-     if(cl.recording||e.button!==undefined&&e.button!==0)return;
+    if(!handle)return;
+    handle.style.touchAction='none';
+    let gesture=null;
+    const applyMove=(clientX)=>{
+     if(!gesture)return;
+     const delta=(clientX-gesture.startX)/(8*zoom);
+     if(side==='left'){
+      const shift=Math.max(-gesture.trimStart,Math.min(gesture.duration-.2,delta));
+      cl.trimStart=Math.max(0,gesture.trimStart+shift);
+      cl.offset=Math.max(0,gesture.origOffset+shift);
+      cl.duration=Math.max(.2,gesture.sourceDuration-cl.trimStart-gesture.trimEnd);
+      el.style.left='calc('+(cl.offset*8)+'px * var(--zoom,1))';
+     }else{
+      cl.trimEnd=Math.max(0,Math.min(gesture.sourceDuration-gesture.trimStart-.2,gesture.trimEnd-delta));
+      cl.duration=Math.max(.2,gesture.sourceDuration-gesture.trimStart-cl.trimEnd);
+     }
+     el.style.width='max(calc(24px * var(--zoom,1)),calc('+(cl.duration*8)+'px * var(--zoom,1)))';
+     const from=Math.max(0,Math.floor((Number(cl.trimStart)||0)/gesture.sourceDuration*allPeaks.length));
+     const count=Math.max(1,Math.ceil((Number(cl.duration)||0)/gesture.sourceDuration*allPeaks.length));
+     drawClipWave(wave,allPeaks.slice(from,Math.min(allPeaks.length,from+count)),Math.max(24,(Number(cl.duration)||0)*8*zoom));
+     gesture.changed=true;
+    };
+    const detach=()=>{
+     if(!gesture)return;
+     if(gesture.kind==='pointer'){
+      window.removeEventListener('pointermove',pointerMove,true);
+      window.removeEventListener('pointerup',pointerEnd,true);
+      window.removeEventListener('pointercancel',pointerEnd,true);
+     }else{
+      window.removeEventListener('touchmove',touchMove,true);
+      window.removeEventListener('touchend',touchEnd,true);
+      window.removeEventListener('touchcancel',touchEnd,true);
+     }
+     const changed=gesture.changed;
+     gesture=null;el.classList.remove('selected');
+     if(changed){updateTimelineExtent();persist();say(side==='left'?'Начало клипа обрезано.':'Конец клипа обрезан.')}
+    };
+    const pointerMove=e=>{if(!gesture||gesture.kind!=='pointer'||e.pointerId!==gesture.id)return;e.preventDefault();applyMove(e.clientX)};
+    const pointerEnd=e=>{if(gesture?.kind==='pointer'&&e.pointerId===gesture.id)detach()};
+    const touchMove=e=>{
+     if(!gesture||gesture.kind!=='touch')return;
+     const t=[...e.changedTouches].find(x=>x.identifier===gesture.id);if(!t)return;
+     e.preventDefault();applyMove(t.clientX);
+    };
+    const touchEnd=e=>{
+     if(!gesture||gesture.kind!=='touch')return;
+     if([...e.changedTouches].some(x=>x.identifier===gesture.id))detach();
+    };
+    const begin=(kind,id,x,e)=>{
+     if(cl.recording||gesture||e.button!==undefined&&e.button!==0)return;
      e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
-     const pointerId=e.pointerId,startX=e.clientX;
-     const origOffset=Number(cl.offset)||0,duration=Number(cl.duration)||0;
-     const trimStart=Number(cl.trimStart)||0,trimEnd=Number(cl.trimEnd)||0;
+     const duration=Number(cl.duration)||0,trimStart=Number(cl.trimStart)||0,trimEnd=Number(cl.trimEnd)||0;
      const sourceDuration=Math.max(Number(cl.sourceDuration)||0,duration+trimStart+trimEnd,.001);
      cl.sourceDuration=sourceDuration;
+     gesture={kind,id,startX:x,origOffset:Number(cl.offset)||0,duration,trimStart,trimEnd,sourceDuration,changed:false};
      pushHistory();el.classList.add('selected');
-     try{handle.setPointerCapture(pointerId)}catch{}
-     let changed=false;
-     const redraw=()=>{
-      const from=Math.max(0,Math.floor((Number(cl.trimStart)||0)/sourceDuration*allPeaks.length));
-      const count=Math.max(1,Math.ceil((Number(cl.duration)||0)/sourceDuration*allPeaks.length));
-      drawClipWave(wave,allPeaks.slice(from,Math.min(allPeaks.length,from+count)),Math.max(24,(Number(cl.duration)||0)*8*zoom));
-     };
-     const move=ev=>{
-      if(ev.pointerId!==pointerId)return;
-      ev.preventDefault();
-      const delta=(ev.clientX-startX)/(8*zoom);
-      if(side==='left'){
-       const shift=Math.max(-trimStart,Math.min(duration-.2,delta));
-       cl.trimStart=Math.max(0,trimStart+shift);
-       cl.offset=Math.max(0,origOffset+shift);
-       cl.duration=Math.max(.2,sourceDuration-cl.trimStart-trimEnd);
-       el.style.left='calc('+(cl.offset*8)+'px * var(--zoom,1))';
-      }else{
-       cl.trimEnd=Math.max(0,Math.min(sourceDuration-trimStart-.2,trimEnd-delta));
-       cl.duration=Math.max(.2,sourceDuration-trimStart-cl.trimEnd);
-      }
-      el.style.width='max(calc(24px * var(--zoom,1)),calc('+(cl.duration*8)+'px * var(--zoom,1)))';
-      redraw();changed=true;
-     };
-     const finish=ev=>{
-      if(ev.pointerId!==pointerId)return;
-      handle.removeEventListener('pointermove',move);
-      handle.removeEventListener('pointerup',finish);
-      handle.removeEventListener('pointercancel',finish);
-      el.classList.remove('selected');
-      if(changed){updateTimelineExtent();persist();say(side==='left'?'Начало клипа обрезано.':'Конец клипа обрезан.')}
-     };
-     handle.addEventListener('pointermove',move);
-     handle.addEventListener('pointerup',finish);
-     handle.addEventListener('pointercancel',finish);
-    });
+     if(kind==='pointer'){
+      window.addEventListener('pointermove',pointerMove,{capture:true,passive:false});
+      window.addEventListener('pointerup',pointerEnd,true);
+      window.addEventListener('pointercancel',pointerEnd,true);
+     }else{
+      window.addEventListener('touchmove',touchMove,{capture:true,passive:false});
+      window.addEventListener('touchend',touchEnd,true);
+      window.addEventListener('touchcancel',touchEnd,true);
+     }
+    };
+    handle.addEventListener('pointerdown',e=>begin('pointer',e.pointerId,e.clientX,e));
+    handle.addEventListener('touchstart',e=>{
+     const t=e.changedTouches?.[0];if(t)begin('touch',t.identifier,t.clientX,e);
+    },{passive:false});
    };
    bindTrimHandle(el.querySelector('.clip-handle.left'),'left');
    bindTrimHandle(el.querySelector('.clip-handle.right'),'right');
