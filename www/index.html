@@ -2962,9 +2962,17 @@ function installStructuralTrackRail(){
  });
  timeline.dataset.railReady='1';
 }
-installStructuralTrackRail();
-
-load();window.addEventListener('load',()=>setTimeout(()=>document.getElementById('bootSplash')?.classList.add('hidden'),1200),{once:true});setTimeout(()=>document.getElementById('bootSplash')?.classList.add('hidden'),4500);$('transportBpm').textContent=($('bpm').value||95)+' BPM';if(!navigator.mediaDevices?.getUserMedia){say('Этот браузер не поддерживает запись микрофона. Открой сайт по HTTPS в современном браузере.')}
+// Boot safety: never let a structural UI error prevent project loading or trap the app behind splash.
+try{installStructuralTrackRail()}catch(e){console.error('[KLS boot] track rail init failed',e);try{localStorage.setItem('kls-boot-error-v1',JSON.stringify({time:new Date().toISOString(),stage:'installStructuralTrackRail',message:e?.message||String(e),stack:e?.stack||''}))}catch{}}
+const klsBootSplash=$('bootSplash');
+const klsReleaseSplash=()=>{try{klsBootSplash?.classList.add('hidden')}catch{}};
+window.addEventListener('error',e=>{try{localStorage.setItem('kls-boot-error-v1',JSON.stringify({time:new Date().toISOString(),stage:'window.error',message:e.message||'unknown',file:e.filename||'',line:e.lineno||0,stack:e.error?.stack||''}))}catch{};klsReleaseSplash()});
+window.addEventListener('unhandledrejection',e=>{try{localStorage.setItem('kls-boot-error-v1',JSON.stringify({time:new Date().toISOString(),stage:'unhandledrejection',message:e.reason?.message||String(e.reason||'unknown'),stack:e.reason?.stack||''}))}catch{}});
+load().then(()=>{klsReleaseSplash();}).catch(e=>{console.error('[KLS boot] project load failed',e);klsReleaseSplash()});
+window.addEventListener('load',()=>setTimeout(klsReleaseSplash,1200),{once:true});
+setTimeout(klsReleaseSplash,6500);
+$('transportBpm').textContent=($('bpm').value||95)+' BPM';
+if(!navigator.mediaDevices?.getUserMedia){say('Этот браузер не поддерживает запись микрофона. Открой сайт по HTTPS в современном браузере.')}
 })();
 </script><!-- compact-track-layout-build d450ad8 -->
 <!-- apk-build-trigger -->
