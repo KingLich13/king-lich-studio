@@ -1662,19 +1662,16 @@ function batchCopySelected(){
 }
 /* Preserve uncovered audio on an occupied destination clip when a shorter clip is dropped over it. */
 async function makeClipRangePart(clip,from,duration,newOffset,suffix){
- const raw=Uint8Array.from(atob(clip.data),c=>c.charCodeAt(0));
- const decoded=await (await audioContext()).decodeAudioData(raw.buffer.slice(0));
- const sourceStart=Math.max(0,Number(clip.trimStart)||0)+from;
- const length=Math.max(1,Math.ceil(duration*decoded.sampleRate));
- const off=new OfflineAudioContext(decoded.numberOfChannels,length,decoded.sampleRate);
- const part=off.createBuffer(decoded.numberOfChannels,length,decoded.sampleRate);
+ const decoded=await decodeCachedAudio(clip.data);
+ const sourceStart=Math.max(0,Number(clip.trimStart)||0)+Math.max(0,from);
+ const startFrame=Math.max(0,Math.min(decoded.length,Math.floor(sourceStart*decoded.sampleRate)));
+ const frameCount=Math.max(1,Math.min(decoded.length-startFrame,Math.ceil(duration*decoded.sampleRate)));
+ const part=ensureAudioContext().createBuffer(decoded.numberOfChannels,frameCount,decoded.sampleRate);
  for(let ch=0;ch<decoded.numberOfChannels;ch++){
-  const data=decoded.getChannelData(ch),start=Math.min(data.length,Math.floor(sourceStart*decoded.sampleRate));
-  part.copyToChannel(data.slice(start,Math.min(data.length,start+length)),ch);
+  part.copyToChannel(decoded.getChannelData(ch).slice(startFrame,startFrame+frameCount),ch);
  }
- const src=off.createBufferSource();src.buffer=part;src.connect(off.destination);src.start();
- const rendered=await off.startRendering();
- return {...clip,name:(clip.name||'Клип')+suffix,data:await blobToBase64(new Blob([audioBufferToWav(rendered)],{type:'audio/wav'})),type:'audio/wav',offset:newOffset,duration:rendered.duration,trimStart:0,trimEnd:0,sourceDuration:rendered.duration,peaks:makeWavePeaks(rendered.getChannelData(0)),fadeIn:0,fadeOut:0};
+ const data=await blobToBase64(new Blob([audioBufferToWav(part)],{type:'audio/wav'}));
+ return {...clip,name:(clip.name||'Клип')+suffix,data,type:'audio/wav',offset:newOffset,duration:part.duration,trimStart:0,trimEnd:0,sourceDuration:part.duration,peaks:makeWavePeaks(part.getChannelData(0)),fadeIn:0,fadeOut:0,recording:false};
 }
 /* Drag a selected multi-track clip group horizontally as one arrangement. */
 function installGroupClipDrag(){
