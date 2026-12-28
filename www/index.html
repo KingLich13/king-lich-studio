@@ -1465,29 +1465,26 @@ function render(){
    };
    bindTrimHandle(el.querySelector('.clip-handle.left'),'left');
    bindTrimHandle(el.querySelector('.clip-handle.right'),'right');
-   // The clip body remains responsible only for moving the clip.
+   // A tap selects the clip immediately. Movement starts only after a deliberate drag threshold.
    el.addEventListener('pointerdown',e=>{
-    if(cl.recording||e.target.closest?.('.clip-handle,audio,.clip-volume'))return;
+    if(cl.recording||e.target.closest?.('.clip-handle,audio,.clip-volume,.fade-handle'))return;
     if(e.button!==undefined&&e.button!==0)return;
-    const x=e.clientX,orig=Number(cl.offset)||0;
-    pushHistory();el.classList.add('selected');
-    try{el.setPointerCapture(e.pointerId)}catch{}
+    e.preventDefault();e.stopPropagation();
+    selectedClip={track:i,clip:j};selectedClips=[{track:i,clip:j}];
+    document.querySelectorAll('.clip.selected').forEach(x=>x.classList.remove('selected'));
+    el.classList.add('selected');updateSelectionActions();updateClipQuickBar();
+    const x=e.clientX,orig=Number(cl.offset)||0;let moved=false,finished=false;
+    const cleanup=()=>{if(finished)return;finished=true;window.removeEventListener('pointermove',move,true);window.removeEventListener('pointerup',up,true);window.removeEventListener('pointercancel',up,true);if(moved){el.classList.remove('selected');updateTimelineExtent();persist()}};
     const move=ev=>{
      if(ev.pointerId!==e.pointerId)return;
-     ev.preventDefault();
-     cl.offset=Math.max(0,orig+(ev.clientX-x)/(8*zoom));
-     el.style.left='calc('+(cl.offset*8)+'px * var(--zoom,1))';
+     const dx=ev.clientX-x;
+     if(!moved&&Math.abs(dx)<8)return;
+     if(!moved){moved=true;pushHistory();try{el.setPointerCapture(e.pointerId)}catch{}}
+     ev.preventDefault();cl.offset=Math.max(0,orig+dx/(8*zoom));el.style.left='calc('+(cl.offset*8)+'px * var(--zoom,1))';
     };
-    const up=ev=>{
-     if(ev.pointerId!==e.pointerId)return;
-     el.removeEventListener('pointermove',move);
-     el.removeEventListener('pointerup',up);
-     el.removeEventListener('pointercancel',up);
-     el.classList.remove('selected');updateTimelineExtent();persist();
-    };
-    el.addEventListener('pointermove',move);
-    el.addEventListener('pointerup',up);
-    el.addEventListener('pointercancel',up);
+    const up=ev=>{if(ev.pointerId===e.pointerId)cleanup()};
+    window.addEventListener('pointermove',move,{capture:true,passive:false});
+    window.addEventListener('pointerup',up,true);window.addEventListener('pointercancel',up,true);
    });
    lane.append(el)
   });
@@ -2223,7 +2220,8 @@ async function splitClipAtPlayhead(ti,ci){
  if(!cl||cl.recording)return;
  if(!cl.data){say('В клипе нет сохранённых аудиоданных.');return}
  const visibleDuration=Math.max(0,Number(cl.duration)||0);
- const local=playOffset-(Number(cl.offset)||0);
+ const cursorPosition=playing?getPlaybackPosition():Math.max(0,Number(playOffset)||0);
+ const local=cursorPosition-(Number(cl.offset)||0);
  if(local<=.05||local>=visibleDuration-.05){say('Курсор должен находиться внутри клипа.');return}
  say('Разделяю клип…');
  try{
@@ -2411,24 +2409,25 @@ async function startRecording(){
  if(recorder&&recorder.state==='recording')return;
  if(!project.tracks.length){say('Сначала добавь вокальную дорожку.');return}
  const targetTrackIndex=activeTrack;if(!project.tracks[targetTrackIndex]){say('Выбранная дорожка больше не существует.');return}
+ // Freeze the user's marked position before any asynchronous microphone permission/setup.
+ const requestedTransportStart=playing?getPlaybackPosition():Math.max(0,Number(playOffset)||0);
  say('Запрашиваю микрофон…');let previewClip=null;
  try{
   const media=await startMeter();recordingTrackIndex=targetTrackIndex;
   const targetTrack=project.tracks[targetTrackIndex];
   if($('countIn').checked){await doCountIn();}
-  if(!playing){
-   await play();
-   if(!playing)throw new Error('Не удалось запустить воспроизведение.');
-  }
-  const transportWasPlaying=playing;
-  const requestedTransportStart=transportWasPlaying?getPlaybackPosition():Math.max(0,Number(playOffset)||0);
-  recordingOriginPosition=requestedTransportStart;
+  // Re-anchor playback to the saved cursor position; microphone startup must not move the take.
+  if(playing)stop();
+  playOffset=requestedTransportStart;updatePlayhead();$('clock').textContent=fmt(playOffset);
+  await play();
+  if(!playing)throw new Error('Не удалось запустить воспроизведение от отмеченной позиции.');
   if(playing){for(const [key,nodes] of livePlaybackNodes){if(key.startsWith(targetTrackIndex+':')){try{nodes.clipLevel.gain.cancelScheduledValues(ctx.currentTime);nodes.clipLevel.gain.setValueAtTime(0,ctx.currentTime)}catch{}}}}
   const capture=await createPcmRecorder(media);
   const captureTime=capture.first.frame/capture.first.sampleRate;
   const captureAudibleTime=captureTime-Math.max(0,(ctx?.currentTime||captureTime)-audibleContextTime());
-  const transportStart=transportWasPlaying?getPlaybackPosition():requestedTransportStart;
-  const clipStart=Math.max(0,transportStart);
+  // Map the first captured PCM frame to the exact audio transport timeline.
+  const clipStart=Math.max(0,playOffset+Math.max(0,captureTime-playStarted));
+  recordingOriginPosition=clipStart;
   previewClip=beginRecordingPreview(targetTrack,clipStart,captureAudibleTime);
   recorder={state:'recording',stop:()=>{try{recordingWorklet?.port.postMessage('stop')}catch{}}};
   $('record').textContent='■ Завершить';say('ИДЁТ ЗАПИСЬ · захват привязан к аудиочасам.');
