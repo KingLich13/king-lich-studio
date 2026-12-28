@@ -415,10 +415,12 @@ header .sub{font-size:7px}
  .project-right>label{white-space:nowrap;font-size:8px}
  .project-right select{max-width:86px;font-size:8px;padding:4px}
  .toolbar[aria-label="Добавление и импорт дорожек"]{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;flex:0 0 auto;min-height:35px;padding:4px 5px;gap:5px;touch-action:pan-x}
- .toolbar[aria-label="Добавление и импорт дорожек"]>*{flex:0 0 auto}
- .toolbar[aria-label="Добавление и импорт дорожек"] button,.toolbar[aria-label="Добавление и импорт дорожек"] select{font-size:8px;padding:5px 6px;max-width:100px}
- .toolbar[aria-label="Добавление и импорт дорожек"] label{font-size:8px;white-space:nowrap}
- .toolbar[aria-label="Добавление и импорт дорожек"] input[type=file]{width:76px;max-width:76px;font-size:7px}
+ .toolbar[aria-label="Добавление и импорт дорожек"]>*{flex:0 0 auto;min-width:0}
+ .toolbar[aria-label="Добавление и импорт дорожек"] button,.toolbar[aria-label="Добавление и импорт дорожек"] select{font-size:7px;padding:4px 5px;max-width:88px;min-height:27px}
+ .toolbar[aria-label="Добавление и импорт дорожек"] label{display:flex;align-items:center;gap:3px;min-width:0;font-size:7px;line-height:1;white-space:nowrap}
+ .toolbar[aria-label="Добавление и импорт дорожек"] input[type=file]{width:58px;max-width:58px;min-width:0;font-size:6px;padding:2px}
+ .toolbar[aria-label="Добавление и импорт дорожек"] .backup-label{gap:2px;font-size:7px}
+ #exportFullBackup{max-width:82px;white-space:nowrap;font-size:7px!important;padding:4px 5px!important}
  .transport{min-height:35px;padding:4px 6px;grid-template-columns:minmax(0,1fr) auto;gap:5px;flex:0 0 auto}
  .transport>div:first-child{min-width:0;gap:5px!important}
  #transportHint{display:none}
@@ -1547,31 +1549,40 @@ async function makeClipRangePart(clip,from,duration,newOffset,suffix){
 function installGroupClipDrag(){
  const host=$('tracks');if(!host||host.dataset.groupDragBoundV2)return;host.dataset.groupDragBoundV2='1';
  let active=null,skipClick=false;
- const laneAt=(x,y)=>document.elementFromPoint(x,y)?.closest?.('.lane')||null;
+ const laneAt=(x,y)=>{
+  const hit=document.elementFromPoint(x,y)?.closest?.('.lane');if(hit)return hit;
+  const lanes=[...host.querySelectorAll('.lane')];
+  return lanes.find(lane=>{const r=lane.getBoundingClientRect();return y>=r.top&&y<=r.bottom&&x>=r.left&&x<=r.right})||null;
+ };
  const trackIndexForLane=lane=>{const row=lane?.closest?.('.track[data-track]');return row?Number(row.dataset.track):-1};
  const clear=()=>{if(!active)return;window.removeEventListener('pointermove',move,true);window.removeEventListener('pointerup',up,true);window.removeEventListener('pointercancel',cancel,true);document.querySelectorAll('.lane.drop-target').forEach(n=>n.classList.remove('drop-target'));active.entries.forEach(x=>x.el?.classList.remove('group-moving'));active.preview?.remove();document.body.classList.remove('clip-cross-dragging');active=null};
  const createPreview=a=>{
-  const source=a.entries[0]?.el;if(!source)return;
-  const rect=source.getBoundingClientRect(),wrap=document.createElement('div'),clone=source.cloneNode(true);
-  wrap.className='clip-drag-preview';Object.assign(wrap.style,{position:'fixed',left:(a.x-a.grabX)+'px',top:(a.y-a.grabY)+'px',width:rect.width+'px',height:rect.height+'px',zIndex:'2147483647',opacity:'.68',pointerEvents:'none',margin:'0',padding:'0',overflow:'visible',transform:'none',boxSizing:'border-box'});
-  ['position','left','top','width','height','z-index','opacity','pointer-events','margin','padding','overflow','transform','box-sizing'].forEach((p,i)=>{});
-  wrap.style.setProperty('position','fixed','important');wrap.style.setProperty('left',(a.x-a.grabX)+'px','important');wrap.style.setProperty('top',(a.y-a.grabY)+'px','important');wrap.style.setProperty('z-index','2147483647','important');wrap.style.setProperty('opacity','.68','important');wrap.style.setProperty('pointer-events','none','important');
-  clone.classList.remove('selected','group-moving');clone.querySelectorAll('audio,button,input').forEach(n=>n.remove());
-  clone.style.setProperty('position','relative','important');clone.style.setProperty('display','block','important');clone.style.setProperty('left','0','important');clone.style.setProperty('top','0','important');clone.style.setProperty('right','auto','important');clone.style.setProperty('bottom','auto','important');clone.style.setProperty('width','100%','important');clone.style.setProperty('height','100%','important');clone.style.setProperty('min-width','0','important');clone.style.setProperty('max-width','none','important');clone.style.setProperty('margin','0','important');clone.style.setProperty('transform','none','important');clone.style.setProperty('opacity','1','important');clone.style.setProperty('pointer-events','none','important');
-  /* cloneNode does not copy canvas pixels. Copy every waveform bitmap exactly,
-     otherwise the drag ghost becomes a blank rectangle on Android. */
-  const sourceCanvases=[...source.querySelectorAll('canvas')],ghostCanvases=[...clone.querySelectorAll('canvas')];
-  sourceCanvases.forEach((original,index)=>{
-   const ghost=ghostCanvases[index];if(!ghost)return;
-   ghost.width=original.width;ghost.height=original.height;
-   ghost.style.width=original.style.width||getComputedStyle(original).width;
-   ghost.style.height=original.style.height||getComputedStyle(original).height;
-   const waveContext=ghost.getContext('2d');
-   if(waveContext&&original.width&&original.height){try{waveContext.drawImage(original,0,0)}catch{}}
+  const anchor=a.entries.find(x=>x.el===a.anchorEl)||a.entries[0],anchorRect=anchor?.el?.getBoundingClientRect();
+  if(!anchorRect)return;
+  const wrap=document.createElement('div');
+  wrap.className='clip-drag-preview';
+  Object.assign(wrap.style,{position:'fixed',left:(a.x-a.grabX)+'px',top:(a.y-a.grabY)+'px',width:'0px',height:'0px',zIndex:'2147483647',opacity:'.68',pointerEvents:'none',margin:'0',padding:'0',overflow:'visible',transform:'none',boxSizing:'border-box'});
+  wrap.style.setProperty('position','fixed','important');wrap.style.setProperty('z-index','2147483647','important');wrap.style.setProperty('opacity','.68','important');wrap.style.setProperty('pointer-events','none','important');wrap.style.setProperty('overflow','visible','important');
+  a.entries.forEach(entry=>{
+   const source=entry.el;if(!source)return;
+   const rect=source.getBoundingClientRect(),clone=source.cloneNode(true);
+   clone.classList.remove('selected','group-moving');
+   clone.querySelectorAll('audio,button,input').forEach(n=>n.remove());
+   Object.assign(clone.style,{position:'absolute',display:'block',left:(rect.left-anchorRect.left)+'px',top:(rect.top-anchorRect.top)+'px',width:rect.width+'px',height:rect.height+'px',minWidth:'0',maxWidth:'none',margin:'0',transform:'none',opacity:'1',pointerEvents:'none',overflow:'hidden',boxSizing:'border-box'});
+   ['position','display','left','top','width','height','min-width','max-width','margin','transform','opacity','pointer-events','overflow','box-sizing'].forEach((prop)=>clone.style.setProperty(prop,clone.style.getPropertyValue(prop),'important'));
+   const sourceCanvases=[...source.querySelectorAll('canvas')],ghostCanvases=[...clone.querySelectorAll('canvas')];
+   sourceCanvases.forEach((original,index)=>{
+    const ghost=ghostCanvases[index];if(!ghost)return;
+    ghost.width=original.width;ghost.height=original.height;
+    ghost.style.width=original.style.width||getComputedStyle(original).width;
+    ghost.style.height=original.style.height||getComputedStyle(original).height;
+    const waveContext=ghost.getContext('2d');
+    if(waveContext&&original.width&&original.height){try{waveContext.drawImage(original,0,0)}catch{}}
+   });
+   clone.querySelectorAll('.wave').forEach(w=>{w.style.setProperty('opacity','1','important');w.style.setProperty('visibility','visible','important')});
+   wrap.append(clone);
   });
-  clone.style.setProperty('overflow','hidden','important');
-  clone.querySelectorAll('.wave').forEach(w=>{w.style.setProperty('opacity','1','important');w.style.setProperty('visibility','visible','important')});
-  wrap.append(clone);a.preview=wrap;document.body.append(wrap);
+  a.preview=wrap;document.body.append(wrap);
  };
  const beginDrag=a=>{if(a.dragging)return;a.dragging=true;a.entries.forEach(x=>x.el?.classList.add('group-moving'));createPreview(a);document.body.classList.add('clip-cross-dragging')};
  const move=e=>{
@@ -1635,7 +1646,7 @@ function installGroupClipDrag(){
   const ti=Number(el.dataset.track),ci=Number(el.dataset.clip),group=selectedClips.length>1&&selectedClips.some(x=>x.track===ti&&x.clip===ci),refs=group?selectedClips:[{track:ti,clip:ci}];
   const entries=refs.map(x=>{const track=project.tracks[x.track],clip=track?.clips[x.clip];return track&&clip?{clip,offset:Number(clip.offset)||0,el:host.querySelector('.clip[data-track="'+x.track+'"][data-clip="'+x.clip+'"]')}:null}).filter(Boolean);if(!entries.length)return;
   e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();const rect=el.getBoundingClientRect();
-  active={id:e.pointerId,x:e.clientX,y:e.clientY,startTrack:ti,startLane:el.closest('.lane'),entries,dragging:false,mode:null,dest:ti,preview:null,grabX:Math.max(0,Math.min(rect.width,e.clientX-rect.left)),grabY:Math.max(0,Math.min(rect.height,e.clientY-rect.top))};
+  active={id:e.pointerId,x:e.clientX,y:e.clientY,startTrack:ti,startLane:el.closest('.lane'),entries,anchorEl:el,dragging:false,mode:null,dest:ti,preview:null,grabX:Math.max(0,Math.min(rect.width,e.clientX-rect.left)),grabY:Math.max(0,Math.min(rect.height,e.clientY-rect.top))};
   try{host.setPointerCapture(e.pointerId)}catch(_){}
   window.addEventListener('pointermove',move,{capture:true,passive:false});window.addEventListener('pointerup',up,true);window.addEventListener('pointercancel',cancel,true);
  },true);
@@ -1918,16 +1929,18 @@ function editSelectedClip(action){
 function updatePlayhead(){
  const p=$('playhead');if(!p)return;
  p.style.left=(playOffset*8*zoom)+'px';p.style.transform='none';
- let knob=p.querySelector('.playhead-handle');
+ const ruler=document.querySelector('.timeline-main .ruler')||document.querySelector('.ruler');
+ let knob=ruler?.querySelector('.playhead-handle')||document.querySelector('.playhead-handle');
+ document.querySelectorAll('.playhead-handle').forEach((node,index)=>{if(index>0)node.remove()});
  if(!knob){
   knob=document.createElement('button');knob.type='button';knob.className='playhead-handle';knob.setAttribute('aria-label','Переместить курсор воспроизведения');knob.title='Зажми и перетащи курсор по таймлайну';
   let dragRaf=0,pendingX=null,dragRect=null;
   const finish=ev=>{if(dragRaf)cancelAnimationFrame(dragRaf);dragRaf=0;pendingX=null;try{if(knob.hasPointerCapture(ev.pointerId))knob.releasePointerCapture(ev.pointerId)}catch{}knob.removeEventListener('pointermove',move);knob.removeEventListener('pointerup',finish);knob.removeEventListener('pointercancel',finish)};
   const move=ev=>{pendingX=ev.clientX;if(!dragRaf)dragRaf=requestAnimationFrame(()=>{dragRaf=0;if(pendingX===null)return;const viewport=document.querySelector('.timeline-main .track-lanes-viewport');if(!viewport)return;const x=pendingX-dragRect.left+viewport.scrollLeft;playOffset=Math.max(0,x/(8*zoom));p.style.left=(playOffset*8*zoom)+'px';knob.style.left=(playOffset*8*zoom)+'px';$('clock').textContent=fmt(playOffset);pendingX=null})};
   knob.addEventListener('pointerdown',e=>{if(e.button!==undefined&&e.button!==0)return;e.preventDefault();e.stopPropagation();const viewport=document.querySelector('.timeline-main .track-lanes-viewport');dragRect=(viewport||$('timeline')).getBoundingClientRect();knob.setPointerCapture(e.pointerId);knob.addEventListener('pointermove',move);knob.addEventListener('pointerup',finish);knob.addEventListener('pointercancel',finish)});
-  const ruler=document.querySelector('.timeline-main .ruler')||document.querySelector('.ruler');if(ruler){ruler.style.position='relative';ruler.append(knob)}else p.append(knob);
+  if(ruler){ruler.style.position='relative';ruler.append(knob)}else p.append(knob);
  }
- const ruler=document.querySelector('.timeline-main .ruler')||document.querySelector('.ruler');if(ruler&&knob.parentElement!==ruler)ruler.append(knob);
+ if(ruler&&knob.parentElement!==ruler)ruler.append(knob);
  knob.style.left=(playOffset*8*zoom)+'px';
 }
 // Read the audio output clock, not a JS timer. Where supported, map the
@@ -1953,7 +1966,7 @@ function getPlaybackPosition(){
 function animatePlayhead(){
  if(!playing){playheadRaf=0;return}
  const pos=getPlaybackPosition(),p=$('playhead');
- if(p){p.style.left=(pos*8*zoom)+'px';const knob=p.querySelector('.playhead-handle');if(knob)knob.style.left=(pos*8*zoom)+'px';}
+ if(p){p.style.left=(pos*8*zoom)+'px';const knob=document.querySelector('.timeline-main .ruler .playhead-handle,.ruler .playhead-handle');if(knob)knob.style.left=(pos*8*zoom)+'px';}
  const now=performance.now();if(now-lastPlayheadClock>50){$('clock').textContent=fmt(pos);lastPlayheadClock=now}
  playheadRaf=requestAnimationFrame(animatePlayhead);
 }
