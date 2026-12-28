@@ -2279,9 +2279,7 @@ async function startRecording(){
   const capture=await createPcmRecorder(media);
   const captureTime=capture.first.frame/capture.first.sampleRate;
   const captureAudibleTime=captureTime-Math.max(0,(ctx?.currentTime||captureTime)-audibleContextTime());
-  const transportStart=transportWasPlaying
-   ? Math.max(0,playOffset+Math.max(0,captureAudibleTime-playStarted))
-   : requestedTransportStart;
+  const transportStart=transportWasPlaying?getPlaybackPosition():requestedTransportStart;
   const clipStart=Math.max(0,transportStart);
   previewClip=beginRecordingPreview(targetTrack,clipStart,captureAudibleTime);
   recorder={state:'recording',stop:()=>{try{recordingWorklet?.port.postMessage('stop')}catch{}}};
