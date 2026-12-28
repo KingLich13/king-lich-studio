@@ -1549,17 +1549,21 @@ async function makeClipRangePart(clip,from,duration,newOffset,suffix){
 function installGroupClipDrag(){
  const host=$('tracks');if(!host||host.dataset.groupDragBoundV2)return;host.dataset.groupDragBoundV2='1';
  let active=null,skipClick=false;
- // Resolve the destination by the TRACK ROW's vertical bounds, not by hit-testing
- // the lane. On Android, pointer capture + sticky track headers can make
- // elementFromPoint() report the wrong element (or the header instead of the lane).
- const trackAt=(x,y)=>{
-  const rows=[...host.querySelectorAll('.track[data-track]')];
-  const hit=document.elementFromPoint(x,y)?.closest?.('.track[data-track]');
-  if(hit&&host.contains(hit))return hit;
-  for(const row of rows){const r=row.getBoundingClientRect();if(y>=r.top&&y<r.bottom)return row}
+ // Resolve the destination from the actual visible lane rectangles.
+ // Track headers live in a separate sticky rail, so elementFromPoint() is not
+ // a reliable source of track identity on Android WebView.
+ const laneAt=(x,y)=>{
+  const viewport=document.querySelector('.timeline-main .track-lanes-viewport');
+  const vr=viewport?.getBoundingClientRect();
+  if(vr&&(x<vr.left||x>vr.right||y<vr.top||y>vr.bottom))return null;
+  const rows=[...host.querySelectorAll(':scope > .track[data-track]')];
+  for(const row of rows){
+   const lane=row.querySelector(':scope > .lane');if(!lane)continue;
+   const r=lane.getBoundingClientRect();
+   if(y>=r.top&&y<r.bottom&&x>=r.left&&x<=r.right)return lane;
+  }
   return null;
  };
- const laneAt=(x,y)=>trackAt(x,y)?.querySelector('.lane')||null;
  const trackIndexForLane=lane=>{const row=lane?.closest?.('.track[data-track]');return row?Number(row.dataset.track):-1};
  const clear=()=>{if(!active)return;window.removeEventListener('pointermove',move,true);window.removeEventListener('pointerup',up,true);window.removeEventListener('pointercancel',cancel,true);document.querySelectorAll('.lane.drop-target').forEach(n=>n.classList.remove('drop-target'));active.entries.forEach(x=>x.el?.classList.remove('group-moving'));active.preview?.remove();document.body.classList.remove('clip-cross-dragging');active=null};
  const createPreview=a=>{
