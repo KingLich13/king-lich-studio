@@ -1433,22 +1433,35 @@ function render(){
     };
     const pointerMove=e=>{if(!gesture||gesture.kind!=='pointer'||e.pointerId!==gesture.id)return;e.preventDefault();applyMove(e.clientX)};
     const pointerEnd=e=>{if(gesture?.kind==='pointer'&&e.pointerId===gesture.id)detach()};
-    // Use one Pointer Events path for mouse, pen and Android touch.
-    // Mixing Pointer Events with a parallel Touch Events fallback caused WebView
-    // to lose the trim gesture after pointerdown on some devices.
+    const touchMove=e=>{if(!gesture||gesture.kind!=='touch')return;const touch=[...e.changedTouches].find(t=>t.identifier===gesture.id);if(!touch)return;e.preventDefault();applyMove(touch.clientX)};
+    const touchEnd=e=>{if(!gesture||gesture.kind!=='touch')return;if([...e.changedTouches].some(t=>t.identifier===gesture.id))detach()};
     const begin=(e)=>{
-     if(cl.recording||gesture||e.button!==undefined&&e.button!==0)return;
+     if(e.pointerType==='touch'||cl.recording||gesture||e.button!==undefined&&e.button!==0)return;
      e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
      const duration=Math.max(.2,Number(cl.duration)||0),trimStart=Math.max(0,Number(cl.trimStart)||0),trimEnd=Math.max(0,Number(cl.trimEnd)||0);
      const sourceDuration=Math.max(Number(cl.sourceDuration)||0,duration+trimStart+trimEnd,.001);
      cl.sourceDuration=sourceDuration;
      gesture={kind:'pointer',id:e.pointerId,startX:e.clientX,origOffset:Number(cl.offset)||0,duration,trimStart,trimEnd,sourceDuration,changed:false};
      pushHistory();el.classList.add('selected');
+     try{handle.setPointerCapture(e.pointerId)}catch{}
      window.addEventListener('pointermove',pointerMove,{capture:true,passive:false});
      window.addEventListener('pointerup',pointerEnd,true);
      window.addEventListener('pointercancel',pointerEnd,true);
     };
+    const beginTouch=e=>{
+     if(cl.recording||gesture||!e.changedTouches?.length)return;
+     const touch=e.changedTouches[0];e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+     const duration=Math.max(.2,Number(cl.duration)||0),trimStart=Math.max(0,Number(cl.trimStart)||0),trimEnd=Math.max(0,Number(cl.trimEnd)||0);
+     const sourceDuration=Math.max(Number(cl.sourceDuration)||0,duration+trimStart+trimEnd,.001);
+     cl.sourceDuration=sourceDuration;
+     gesture={kind:'touch',id:touch.identifier,startX:touch.clientX,origOffset:Number(cl.offset)||0,duration,trimStart,trimEnd,sourceDuration,changed:false};
+     pushHistory();el.classList.add('selected');
+     window.addEventListener('touchmove',touchMove,{capture:true,passive:false});
+     window.addEventListener('touchend',touchEnd,true);
+     window.addEventListener('touchcancel',touchEnd,true);
+    };
     handle.addEventListener('pointerdown',begin,{passive:false});
+    handle.addEventListener('touchstart',beginTouch,{capture:true,passive:false});
    };
    bindTrimHandle(el.querySelector('.clip-handle.left'),'left');
    bindTrimHandle(el.querySelector('.clip-handle.right'),'right');
