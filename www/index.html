@@ -2186,12 +2186,21 @@ async function startRecording(){
     const data=await blobToBase64(wav);cacheAudioBuffer(data,buffer);
     const target=project.tracks[targetTrackIndex];if(!target)throw new Error('Дорожка была удалена во время записи.');
     const finalClip={name:'Дубль '+(target.clips.filter(c=>c!==previewClip).length+1),recorded:true,data,type:'audio/wav',duration:buffer.duration,offset:Math.max(0,clipStart-(Number(project.latencyCompensationMs)||0)/1000),trimStart:0,peaks};
-    // A successful new take replaces previous recorded takes on this track; imported/editing clips remain untouched.
-    const previewIndex=target.clips.indexOf(previewClip);
-    target.clips=target.clips.filter(c=>c===previewClip||!c.recorded);
-    const currentPreviewIndex=target.clips.indexOf(previewClip);
-    if(currentPreviewIndex>=0)target.clips.splice(currentPreviewIndex,1,finalClip);else target.clips.push(finalClip);
-    render();updateTimelineExtent();await persist();say('Новая запись заменила предыдущий дубль на этой дорожке · '+fmt(buffer.duration));
+    // Punch-in replacement: keep every old take, but cut out only the time range covered by the new take.
+    const takeStart=finalClip.offset,takeEnd=takeStart+finalClip.duration;
+    const overlapped=target.clips.filter(c=>c!==previewClip&&c.recorded&&c.data&&
+      Math.max(Number(c.offset)||0,takeStart)<Math.min((Number(c.offset)||0)+(Number(c.duration)||0),takeEnd)-.001);
+    const preserved=[];
+    for(const oldTake of overlapped){
+      const oldStart=Math.max(0,Number(oldTake.offset)||0),oldEnd=oldStart+Math.max(0,Number(oldTake.duration)||0);
+      const leftEnd=Math.min(oldEnd,takeStart),rightStart=Math.max(oldStart,takeEnd);
+      if(leftEnd-oldStart>.02)preserved.push(await makeClipRangePart(oldTake,0,leftEnd-oldStart,oldStart,' · до перезаписи'));
+      if(oldEnd-rightStart>.02)preserved.push(await makeClipRangePart(oldTake,rightStart-oldStart,oldEnd-rightStart,rightStart,' · после перезаписи'));
+    }
+    target.clips=target.clips.filter(c=>c!==previewClip&&!overlapped.includes(c));
+    target.clips.push(...preserved,finalClip);
+    target.clips.sort((a,b)=>(Number(a.offset)||0)-(Number(b.offset)||0));
+    render();updateTimelineExtent();await persist();say('Новый дубль заменил только совпадающий участок старой записи · '+fmt(buffer.duration));
    }catch(e){discardRecordingPreview(previewClip);say('Не удалось сохранить запись: '+e.message)}
    finally{if(recordingPreview?.clip===previewClip){playOffset=recordingPreview.offset+Math.max(0,audibleContextTime()-recordingPreview.startedAt);playStarted=audibleContextTime()}clearInterval(recordingUiTimer);recordingUiTimer=0;recordingPreview=null;recordingTrackIndex=-1;recorder=null;recordingWorklet=null;recordingSilentGain=null;recordingChunks=[];recordingSampleCount=0;cleanupMic()}
   };
