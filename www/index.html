@@ -2524,7 +2524,7 @@ let panPointer=null,panX=0,panY=0,panMoved=false,suppressTimelineClick=false,mar
 // Robust marquee: track the pointer at window capture and keep the overlay above the workspace.
 const isEmptyTimelineTarget=target=>!target.closest('.clip,.trackInfo,.zoom-controls,.playhead-handle,.playhead,button,input,select,audio,.bottom-drawer,.ruler')&&(target.closest('.lane')||target.closest('.track-lanes-viewport')||target===timeline||target.closest('#tracks'));
 let marqueeActive=null,marqueeOverlay=null;
-const touchPointers=new Map();let pinchGesture=null;
+const touchPointers=new Map();let pinchGesture=null,pendingMarquee=null;
 const pointerDistance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const finishMarquee=(e,cancelled=false)=>{
  if(!marqueeActive||marqueeActive.id!==e.pointerId)return;
@@ -2542,6 +2542,7 @@ window.addEventListener('pointerdown',e=>{
  if(e.pointerType==='touch'){
   touchPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(touchPointers.size===2){
+   if(pendingMarquee){clearTimeout(pendingMarquee.timer);pendingMarquee=null}
    if(marqueeActive){marqueeOverlay?.remove();marqueeOverlay=null;marqueeActive=null;document.body.classList.remove('marquee-active')}
    const pts=[...touchPointers.values()],viewport=document.querySelector('.timeline-main .track-lanes-viewport'),rect=viewport?.getBoundingClientRect();
    pinchGesture={distance:pointerDistance(pts[0],pts[1]),zoom,anchorX:((pts[0].x+pts[1].x)/2)-(rect?.left||0)+(viewport?.scrollLeft||0),viewport};
@@ -2549,14 +2550,19 @@ window.addEventListener('pointerdown',e=>{
   }
   if(touchPointers.size>2)return;
  }
- if(!isEmptyTimelineTarget(e.target)||(e.button!==undefined&&e.button!==0)||marqueeActive||touchPointers.size>1)return;
- marqueeActive={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
- marqueeOverlay=document.createElement('div');marqueeOverlay.className='marquee-box';
- Object.assign(marqueeOverlay.style,{position:'fixed',display:'block',left:e.clientX+'px',top:e.clientY+'px',width:'0px',height:'0px',zIndex:'2147483646',pointerEvents:'none',boxSizing:'border-box'});
- document.body.append(marqueeOverlay);document.body.classList.add('marquee-active');
- e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+ if(!isEmptyTimelineTarget(e.target)||(e.button!==undefined&&e.button!==0)||marqueeActive||pendingMarquee||touchPointers.size>1)return;
+ const start={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
+ start.timer=setTimeout(()=>{
+  if(pendingMarquee!==start||start.moved)return;
+  pendingMarquee=null;panPointer=null;timeline.classList.remove('is-panning');
+  marqueeActive=start;marqueeOverlay=document.createElement('div');marqueeOverlay.className='marquee-box';
+  Object.assign(marqueeOverlay.style,{position:'fixed',display:'block',left:start.x+'px',top:start.y+'px',width:'0px',height:'0px',zIndex:'2147483646',pointerEvents:'none',boxSizing:'border-box'});
+  document.body.append(marqueeOverlay);document.body.classList.add('marquee-active');
+ },280);
+ pendingMarquee=start;
 },true);
 window.addEventListener('pointermove',e=>{
+ if(pendingMarquee&&pendingMarquee.id===e.pointerId&&Math.hypot(e.clientX-pendingMarquee.x,e.clientY-pendingMarquee.y)>5){pendingMarquee.moved=true;clearTimeout(pendingMarquee.timer);pendingMarquee=null}
  if(e.pointerType==='touch'&&touchPointers.has(e.pointerId))touchPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(pinchGesture&&touchPointers.size>=2){
   const pts=[...touchPointers.values()].slice(0,2),d=pointerDistance(pts[0],pts[1]);
@@ -2569,8 +2575,8 @@ window.addEventListener('pointermove',e=>{
  marqueeOverlay.style.left=left+'px';marqueeOverlay.style.top=top+'px';marqueeOverlay.style.width=width+'px';marqueeOverlay.style.height=height+'px';
  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
 },{capture:true,passive:false});
-window.addEventListener('pointerup',e=>{if(e.pointerType==='touch'){touchPointers.delete(e.pointerId);if(touchPointers.size<2)pinchGesture=null}finishMarquee(e,false)},true);
-window.addEventListener('pointercancel',e=>{if(e.pointerType==='touch'){touchPointers.delete(e.pointerId);if(touchPointers.size<2)pinchGesture=null}finishMarquee(e,true)},true);
+window.addEventListener('pointerup',e=>{if(pendingMarquee?.id===e.pointerId){clearTimeout(pendingMarquee.timer);pendingMarquee=null}if(e.pointerType==='touch'){touchPointers.delete(e.pointerId);if(touchPointers.size<2)pinchGesture=null}finishMarquee(e,false)},true);
+window.addEventListener('pointercancel',e=>{if(pendingMarquee?.id===e.pointerId){clearTimeout(pendingMarquee.timer);pendingMarquee=null}if(e.pointerType==='touch'){touchPointers.delete(e.pointerId);if(touchPointers.size<2)pinchGesture=null}finishMarquee(e,true)},true);
 
 timeline.addEventListener('pointerdown',e=>{if(marqueePointer!==null)return;if(e.target.closest('.clip,.trackInfo,.zoom-controls,.playhead-handle,.playhead,button,input,select,audio,.bottom-drawer'))return;if(!(e.target.closest('.ruler')||e.target.closest('.lane')||e.target.closest('.track-lanes-viewport')||e.target===timeline||e.target.closest('#tracks')))return;panPointer=e.pointerId;panX=e.clientX;panY=e.clientY;panMoved=false;timeline.classList.add('is-panning');try{timeline.setPointerCapture(e.pointerId)}catch{}e.preventDefault()});
 timeline.addEventListener('pointermove',e=>{if(panPointer!==e.pointerId)return;const dx=e.clientX-panX,dy=e.clientY-panY;if(Math.abs(dx)+Math.abs(dy)>2)panMoved=true;const laneViewport=document.querySelector('.timeline-main .track-lanes-viewport');if(laneViewport){laneViewport.scrollLeft-=dx;laneViewport.scrollTop-=dy}panX=e.clientX;panY=e.clientY;e.preventDefault()});
