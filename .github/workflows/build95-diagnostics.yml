@@ -1,0 +1,132 @@
+name: Build KING LICH STUDIO APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [build95-diagnostics]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Validate app JavaScript
+        run: |
+          node -e "const fs=require('fs');const h=fs.readFileSync('www/index.html','utf8');const a=[...h.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)];if(!a.length)throw Error('No inline script found');fs.writeFileSync('/tmp/kls.js',a[a.length-1][1]);"
+          node --check /tmp/kls.js
+      - name: Install Capacitor
+        run: npm install
+      - name: Add Android platform
+        run: npx cap add android
+      - name: Sync app assets
+        run: npx cap sync android
+      - name: Install K.L.Studio launcher and splash artwork
+        run: |
+          mkdir -p android/app/src/main/res/drawable android/app/src/main/res/drawable-nodpi android/app/src/main/res/mipmap-anydpi-v26
+          cp assets/android/ic_launcher.jpg android/app/src/main/res/drawable-nodpi/ic_launcher.jpg
+          cp assets/android/ic_launcher.jpg android/app/src/main/res/drawable-nodpi/splash.jpg
+          cp assets/android/splash.xml android/app/src/main/res/drawable/splash_brand.xml
+          cat > /tmp/KlsIconRasterizer.java <<'JAVA'
+          import java.awt.*;
+          import java.awt.image.*;
+          import javax.imageio.ImageIO;
+          import java.io.*;
+          public class KlsIconRasterizer {
+            static BufferedImage square(BufferedImage src,int size,boolean padded) {
+              int side=Math.min(src.getWidth(),src.getHeight());
+              int x=(src.getWidth()-side)/2,y=(src.getHeight()-side)/2;
+              BufferedImage out=new BufferedImage(size,size,BufferedImage.TYPE_INT_ARGB);
+              Graphics2D g=out.createGraphics();
+              g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+              g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+              if(!padded){g.drawImage(src,0,0,size,size,x,y,x+side,y+side,null);}
+              else {int inner=(int)(size*.68);g.drawImage(src,(size-inner)/2,(size-inner)/2,(size+inner)/2,(size+inner)/2,x,y,x+side,y+side,null);}
+              g.dispose();return out;
+            }
+            public static void main(String[] a)throws Exception{
+              BufferedImage src=ImageIO.read(new File("assets/android/ic_launcher.jpg"));
+              if(src==null)throw new IOException("Cannot decode branded launcher artwork");
+              int[] sizes={48,72,96,144,192};String[] dirs={"mdpi","hdpi","xhdpi","xxhdpi","xxxhdpi"};
+              for(int i=0;i<sizes.length;i++){File d=new File("android/app/src/main/res/mipmap-"+dirs[i]);d.mkdirs();ImageIO.write(square(src,sizes[i],false),"png",new File(d,"ic_launcher.png"));}
+              File fg=new File("android/app/src/main/res/drawable-nodpi/ic_launcher_foreground.png");
+              ImageIO.write(square(src,432,true),"png",fg);
+            }
+          }
+          JAVA
+          javac /tmp/KlsIconRasterizer.java
+          java -Djava.awt.headless=true -cp /tmp KlsIconRasterizer
+          cat > android/app/src/main/res/drawable/ic_launcher_foreground_bitmap.xml <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <bitmap xmlns:android="http://schemas.android.com/apk/res/android" android:src="@drawable/ic_launcher_foreground" android:gravity="center" />
+          XML
+          rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+          cp assets/android/ic_launcher_background.xml android/app/src/main/res/drawable/ic_launcher_background.xml
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('android/app/src/main/AndroidManifest.xml')
+          s=p.read_text()
+          s=re.sub(r'android:icon="[^"]+"', 'android:icon="@mipmap/ic_launcher"', s)
+          s=re.sub(r'android:roundIcon="[^"]+"', 'android:roundIcon="@mipmap/ic_launcher"', s)
+          if 'android:icon="@mipmap/ic_launcher"' not in s:
+              s=s.replace('<application', '<application android:icon="@mipmap/ic_launcher"', 1)
+          if 'android:roundIcon="@mipmap/ic_launcher"' not in s:
+              s=s.replace('<application', '<application android:roundIcon="@mipmap/ic_launcher"', 1)
+          p.write_text(s)
+          assert 'android:icon="@mipmap/ic_launcher"' in s
+          assert 'android:roundIcon="@mipmap/ic_launcher"' in s
+          PY
+          test -s android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          test ! -e android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+      - name: Configure Android 12+ native launch screen
+        run: |
+          mkdir -p android/app/src/main/res/values-v31
+          cat > android/app/src/main/res/values-v31/styles.xml <<'XML'
+          <resources>
+            <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+              <item name="windowSplashScreenBackground">#080505</item>
+              <item name="windowSplashScreenAnimatedIcon">@drawable/splash_brand</item>
+              <item name="windowSplashScreenAnimationDuration">0</item>
+              <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+            </style>
+          </resources>
+          XML
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('android/app/src/main/res/values/styles.xml')
+          if p.exists():
+              s=p.read_text()
+              if 'AppTheme.NoActionBarLaunch' not in s:
+                  s=s.replace('</resources>', '  <style name="AppTheme.NoActionBarLaunch" parent="AppTheme.NoActionBar" />\\n</resources>')
+                  p.write_text(s)
+          PY
+      - name: Add Android audio permissions
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('android/app/src/main/AndroidManifest.xml')
+          s=p.read_text()
+          marker='<application'
+          permissions='  <uses-permission android:name="android.permission.RECORD_AUDIO" />\\n  <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\\n'
+          if 'android.permission.RECORD_AUDIO' not in s:
+              s=s.replace(marker, permissions+marker, 1)
+              p.write_text(s)
+          PY
+      - name: Build debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KING-LICH-STUDIO-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
