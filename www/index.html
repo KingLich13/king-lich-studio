@@ -959,7 +959,7 @@ body.marquee-active{overflow:hidden!important;user-select:none!important;-webkit
 const $=id=>document.getElementById(id);
 let gridSnapEnabled=true;try{gridSnapEnabled=localStorage.getItem('kls-grid-snap')!=='off'}catch{};
 function snapMoveDelta(seconds){if(!gridSnapEnabled)return seconds;const bpm=Math.max(40,Math.min(240,Number($('bpm')?.value)||95));const beat=60/bpm;return Math.round(seconds/beat)*beat}
-let zoom=1,pinchDistance=0,pinchZoom=1,settingsTrack=-1,selectedClip=null,selectedClips=[],mergeFirst=null,mergeMode=false,recordingPreview=null,recordingUiTimer=0,playheadRaf=0,lastPlayheadClock=0;const livePlaybackNodes=new Map(),masterRuntimeFx=new Map();let project={name:'Новый проект',tracks:[],masterEffects:[],beat:null,created:Date.now()},ctx=null,masterGain=null,masterBus=null,stream=null,source=null,analyser=null,raf=0,recorder=null,chunks=[],recordStart=0,recordingTrackIndex=-1,playSources=[],playing=false,playStarted=0,playOffset=0,activeTrack=0,beatUrl=null,metroTimer=0,countInRunning=false,countInReady=false;
+let zoom=1,pinchDistance=0,pinchZoom=1,settingsTrack=-1,selectedClip=null,selectedClips=[],mergeFirst=null,mergeMode=false,recordingPreview=null,recordingUiTimer=0,playheadRaf=0,lastPlayheadClock=0,recordingOriginPosition=0;const livePlaybackNodes=new Map(),masterRuntimeFx=new Map();let project={name:'Новый проект',tracks:[],masterEffects:[],beat:null,created:Date.now()},ctx=null,masterGain=null,masterBus=null,stream=null,source=null,analyser=null,raf=0,recorder=null,chunks=[],recordStart=0,recordingTrackIndex=-1,playSources=[],playing=false,playStarted=0,playOffset=0,activeTrack=0,beatUrl=null,metroTimer=0,countInRunning=false,countInReady=false;
 const audioBufferCache=new Map();
 const clipObjectUrlCache=new Map();
 function getClipObjectUrl(data,type='audio/webm'){if(clipObjectUrlCache.has(data))return clipObjectUrlCache.get(data);const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));const url=URL.createObjectURL(new Blob([bytes],{type:type||'audio/webm'}));clipObjectUrlCache.set(data,url);while(clipObjectUrlCache.size>24){const key=clipObjectUrlCache.keys().next().value;URL.revokeObjectURL(clipObjectUrlCache.get(key));clipObjectUrlCache.delete(key)}return url;}
@@ -1660,7 +1660,10 @@ function installGroupClipDrag(){
  };
  const up=async(e)=>{
   const a=active;if(!a||e.pointerId!==a.id)return;
-  if(!a.dragging){clear();return}
+  if(!a.dragging){
+   if(a.entries.length>1){selectedClip={track:a.startTrack,clip:Number(a.anchorEl.dataset.clip)};selectedClips=[{track:a.startTrack,clip:Number(a.anchorEl.dataset.clip)}];host.querySelectorAll('.clip.selected').forEach(node=>node.classList.remove('selected'));a.anchorEl.classList.add('selected');updateSelectionActions();updateClipQuickBar();say('Выбран один клип.')}
+   clear();return
+  }
   try{
    const lane=laneAt(e.clientX,e.clientY),dest=trackIndexForLane(lane);
    const dt=snapMoveDelta((e.clientX-a.x)/(8*zoom)),dTrack=dest-a.startTrack;
@@ -2257,8 +2260,7 @@ function makeRecordedWav(){
  return {wav,buffer,peaks};
 }
 async function startRecording(){
- if($('countIn').checked&&!countInRunning&&!countInReady){await doCountIn();countInReady=true;return startRecording()}
- countInReady=false;if(recorder&&recorder.state==='recording')return;
+ if(recorder&&recorder.state==='recording')return;
  if(!project.tracks.length){say('Сначала добавь вокальную дорожку.');return}
  const targetTrackIndex=activeTrack;if(!project.tracks[targetTrackIndex]){say('Выбранная дорожка больше не существует.');return}
  say('Запрашиваю микрофон…');let previewClip=null;
@@ -2269,8 +2271,10 @@ async function startRecording(){
    await play();
    if(!playing)throw new Error('Не удалось запустить воспроизведение.');
   }
+  if($('countIn').checked){await doCountIn();}
   const transportWasPlaying=playing;
   const requestedTransportStart=transportWasPlaying?getPlaybackPosition():Math.max(0,Number(playOffset)||0);
+  recordingOriginPosition=requestedTransportStart;
   if(playing){for(const [key,nodes] of livePlaybackNodes){if(key.startsWith(targetTrackIndex+':')){try{nodes.clipLevel.gain.cancelScheduledValues(ctx.currentTime);nodes.clipLevel.gain.setValueAtTime(0,ctx.currentTime)}catch{}}}}
   const capture=await createPcmRecorder(media);
   const captureTime=capture.first.frame/capture.first.sampleRate;
@@ -2343,11 +2347,11 @@ function metronomeClick(accent=false){
  if(!ctx)return;const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='square';osc.frequency.value=accent?1500:1000;gain.gain.setValueAtTime(.0001,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(accent?.12:.07,ctx.currentTime+.003);gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+.045);osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+.05)
 }
 function startMetronome(){if(metroTimer)clearInterval(metroTimer);const bpm=Math.max(40,Math.min(240,Number($('bpm').value)||95));let beat=0;metronomeClick(true);metroTimer=setInterval(()=>{metronomeClick(beat%4===0);beat++},60000/bpm)}
-async function doCountIn(){if(!$('countIn').checked||countInRunning)return;countInRunning=true;const bpm=Math.max(40,Math.min(240,Number($('bpm').value)||95)),beats=Number(($('meter').value||'4/4').split('/')[0])||4;await audioContext();say('Предсчёт…');for(let i=0;i<beats;i++){metronomeClick(i===0);await new Promise(r=>setTimeout(r,60000/bpm))}countInRunning=false}
+async function doCountIn(){if(countInRunning)return;countInRunning=true;const bpm=Math.max(40,Math.min(240,Number($('bpm').value)||95)),interval=60000/bpm,beats=Math.max(4,Math.ceil(4000/interval));await audioContext();say('ПРИГОТОВЬСЯ · обратный отсчёт');for(let i=0;i<beats;i++){metronomeClick(i===0);await new Promise(r=>setTimeout(r,interval))}countInRunning=false}
 
 function blobToBase64(blob){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=()=>rej(r.error);r.readAsDataURL(blob)})}
 function cleanupMic(){if(raf)cancelAnimationFrame(raf);raf=0;if(source){try{source.disconnect()}catch{}}if(stream)stream.getTracks().forEach(t=>t.stop());source=null;stream=null;analyser=null;$('meterBar').style.width='0';$('meterDb').textContent='— dB';$('record').textContent='● Запись'}
-function stopRecording(){if(recorder&&recorder.state==='recording'){const endPos=recordingPreview?recordingPreview.offset+Math.max(0,ctx.currentTime-recordingPreview.startedAt):playOffset;clearInterval(recordingUiTimer);recordingUiTimer=0;stop();playOffset=endPos;updatePlayhead();$('clock').textContent=fmt(playOffset);const active=recorder;active.state='stopping';active.stop();say('Запись остановлена по аудиочасам. Сохраняю PCM-аудио…');active.finish()}}
+function stopRecording(){if(recorder&&recorder.state==='recording'){clearInterval(recordingUiTimer);recordingUiTimer=0;stop();playOffset=Math.max(0,recordingOriginPosition);updatePlayhead();$('clock').textContent=fmt(playOffset);const active=recorder;active.state='stopping';active.stop();say('Запись остановлена. Курсор возвращён к начальной позиции дубля. Сохраняю PCM-аудио…')}}
 let playStarting=false;
 async function play(){
  if(playStarting)return;
@@ -2513,7 +2517,7 @@ function audioBufferToWav(buffer,format='16'){
  return ab
 }
 
-function stop(){if(playheadRaf)cancelAnimationFrame(playheadRaf);playheadRaf=0;if(metroTimer){clearInterval(metroTimer);metroTimer=0}playSources.forEach(s=>{try{s.stop()}catch{}});playSources=[];livePlaybackNodes.clear();playing=false;playOffset=0;$('play').textContent='▶';$('clock').textContent='00:00.0';updatePlayhead();say('Остановлено. Курсор возвращён в начало.')}
+function stop(){if(playheadRaf)cancelAnimationFrame(playheadRaf);playheadRaf=0;if(metroTimer){clearInterval(metroTimer);metroTimer=0}playSources.forEach(s=>{try{s.stop()}catch{}});playSources=[];livePlaybackNodes.clear();playing=false;$('play').textContent='▶';$('clock').textContent=fmt(playOffset);updatePlayhead();say('Воспроизведение остановлено. Позиция сохранена.')}
 $('zoomIn').onclick=()=>{zoom*=1.2;applyZoom()};$('zoomOut').onclick=()=>{zoom/=1.2;applyZoom()};$('zoomReset').onclick=()=>{zoom=1;applyZoom()};const snapBtn=$('snapToggle');const updateSnapButton=()=>{snapBtn?.classList.toggle('active',gridSnapEnabled);snapBtn?.setAttribute('aria-pressed',String(gridSnapEnabled));snapBtn?.setAttribute('aria-label',gridSnapEnabled?'Привязка к сетке включена':'Привязка к сетке выключена');if(snapBtn)snapBtn.title=gridSnapEnabled?'Привязка к сетке: включена (по долям BPM)':'Свободное перемещение без привязки'};updateSnapButton();snapBtn.onclick=()=>{gridSnapEnabled=!gridSnapEnabled;try{localStorage.setItem('kls-grid-snap',gridSnapEnabled?'on':'off')}catch{}updateSnapButton();say(gridSnapEnabled?'Привязка включена: перемещение по долям BPM.':'Свободное перемещение включено.')};$('closeTrackSettings').onclick=closeTrackSettings;$('deleteTrackSettings').onclick=()=>{const i=settingsTrack;closeTrackSettings();deleteTrack(i)};$('saveTrackSettings').onclick=()=>{if(settingsTrack>=0&&project.tracks[settingsTrack]){project.tracks[settingsTrack].name=$('trackNameInput').value.trim()||'Вокал';render();persist();say('Настройки дорожки сохранены.')}closeTrackSettings()};
 const timeline=$('timeline');
 let panPointer=null,panX=0,panY=0,panMoved=false,suppressTimelineClick=false,marqueePointer=null,marqueeStart=null,marqueeBox=null;
@@ -2588,7 +2592,7 @@ $('tracks').addEventListener('contextmenu',e=>{if(e.target.closest('.clip')){e.p
 $('timeline').addEventListener('contextmenu',e=>{if(e.target.closest('.ruler')){e.preventDefault();const r=$('timeline').querySelector('.ruler');const mode=r.dataset.mode==='time'?'bars':'time';r.dataset.mode=mode;updateTimelineExtent();}});
 
 $('record').onclick=()=>recorder&&recorder.state==='recording'?stopRecording():startRecording();
-$('play').onclick=play;$('stop').onclick=()=>{stop();stopRecording()};$('refreshMic').onclick=refreshMic;$('addTrack').onclick=()=>addTrack();$('saveProject').onclick=saveProjectAndDownload;
+$('play').onclick=play;$('stop').onclick=()=>{if(recorder&&recorder.state==='recording')stopRecording();else stop()};$('refreshMic').onclick=refreshMic;$('addTrack').onclick=()=>addTrack();$('saveProject').onclick=saveProjectAndDownload;
 async function extractAudioFromVideo(file){
  const ac=await audioContext(),url=URL.createObjectURL(file),video=document.createElement('video');
  video.preload='auto';video.playsInline=true;video.muted=false;video.src=url;video.style.cssText='position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:-10px;top:-10px';document.body.append(video);
