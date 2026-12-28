@@ -2309,7 +2309,7 @@ async function startRecording(){
     target.clips.sort((a,b)=>(Number(a.offset)||0)-(Number(b.offset)||0));
     render();updateTimelineExtent();await persist();say('Новый дубль заменил только совпадающий участок старой записи · '+fmt(buffer.duration));
    }catch(e){discardRecordingPreview(previewClip);say('Не удалось сохранить запись: '+e.message)}
-   finally{if(recordingPreview?.clip===previewClip){playOffset=recordingPreview.offset+Math.max(0,audibleContextTime()-recordingPreview.startedAt);playStarted=audibleContextTime()}clearInterval(recordingUiTimer);recordingUiTimer=0;recordingPreview=null;recordingTrackIndex=-1;recorder=null;recordingWorklet=null;recordingSilentGain=null;recordingChunks=[];recordingSampleCount=0;cleanupMic()}
+   finally{if(recordingPreview?.clip===previewClip){playStarted=audibleContextTime()}clearInterval(recordingUiTimer);recordingUiTimer=0;recordingPreview=null;recordingTrackIndex=-1;recorder=null;recordingWorklet=null;recordingSilentGain=null;recordingChunks=[];recordingSampleCount=0;cleanupMic()}
   };
  }catch(e){recordingTrackIndex=-1;recorder=null;try{recordingWorklet?.disconnect();recordingSilentGain?.disconnect()}catch{}recordingWorklet=null;recordingSilentGain=null;cleanupMic();say('Не удалось запустить запись: '+e.message)}
 }
