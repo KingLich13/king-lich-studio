@@ -1314,6 +1314,8 @@ function updateTimelineExtent(){
  const rulerLabel=sec=>{if(sec<60)return (Math.round(sec*10)/10).toFixed(Number.isInteger(sec)?0:1);const mm=Math.floor(sec/60),ss=Math.round((sec%60)*10)/10;return String(mm).padStart(2,'0')+':'+String(ss.toFixed(Number.isInteger(ss)?0:1)).padStart(2,'0')};
  ruler.innerHTML=Array.from({length:intervals},(_,i)=>{const sec=i*minorStep,isMajor=Math.abs(sec/majorStep-Math.round(sec/majorStep))<.001;const label=mode==='bars'?(isMajor?'Такт '+(Math.round(sec/majorStep)+1):''):(isMajor?rulerLabel(sec):'');return '<span class="'+(isMajor?'major-tick':'minor-tick')+'">'+label+'</span>'}).join('');
  set(tracks,'width',totalWidth+'px');set(tracks,'min-width',totalWidth+'px');
+ // The ruler is rebuilt above; reattach the playhead handle after every rebuild.
+ updatePlayhead();
  tracks.querySelectorAll('.track').forEach(row=>{set(row,'width',totalWidth+'px');set(row,'min-width',totalWidth+'px');set(row,'grid-template-columns',laneWidth+'px');const lane=row.querySelector('.lane');if(lane){set(lane,'width',laneWidth+'px');set(lane,'min-width',laneWidth+'px');set(lane,'background-size',(minorStep*pxPerSec)+'px 100%,100% 100%');lane.style.backgroundImage='repeating-linear-gradient(90deg,#342c20 0 1px,transparent 1px '+(minorStep*pxPerSec)+'px),repeating-linear-gradient(90deg,transparent 0 '+(majorStep*pxPerSec-1)+'px,#5a472b '+(majorStep*pxPerSec-1)+'px '+(majorStep*pxPerSec)+'px)'}});
 }
 function render(){
@@ -2086,28 +2088,38 @@ function seekTimeline(clientX){
  if(playing){playSources.forEach(src=>{try{src.stop()}catch{}});playSources=[];livePlaybackNodes.clear();playing=false;play();}
 }
 async function splitClipAtPlayhead(ti,ci){
- const cl=project.tracks[ti]?.clips[ci];if(!cl)return;
- const local=playOffset-(cl.offset||0);if(local<=.05||local>=cl.duration-.05){say('Курсор должен находиться внутри клипа.');return}
+ const cl=project.tracks[ti]?.clips[ci];if(!cl||cl.recording)return;
+ if(!cl.data){say('В клипе нет сохранённых аудиоданных.');return}
+ const visibleDuration=Math.max(0,Number(cl.duration)||0);
+ const local=playOffset-(Number(cl.offset)||0);
+ if(local<=.05||local>=visibleDuration-.05){say('Курсор должен находиться внутри клипа.');return}
+ say('Разделяю клип…');
  try{
-  const raw=Uint8Array.from(atob(cl.data),c=>c.charCodeAt(0));
-  const buf=await (await audioContext()).decodeAudioData(raw.buffer.slice(0));
-  const trim=cl.trimStart||0,cut=trim+local;
+  const buf=await decodeCachedAudio(cl.data);
+  const trim=Math.max(0,Number(cl.trimStart)||0);
+  const sourceDuration=Math.max(.001,Number(cl.sourceDuration)||((Number(cl.duration)||0)+trim+(Number(cl.trimEnd)||0)));
+  const firstDuration=Math.min(local,visibleDuration),secondDuration=Math.max(0,visibleDuration-firstDuration);
+  const startA=Math.min(buf.duration,trim),startB=Math.min(buf.duration,trim+firstDuration);
+  if(startB<=startA||secondDuration<=.02||startA+firstDuration>buf.duration+.03||startB+secondDuration>buf.duration+.05)throw new Error('Границы клипа не совпадают с длиной аудиоданных.');
   const makePart=async(start,duration)=>{
-   const off=new OfflineAudioContext(buf.numberOfChannels,Math.max(1,Math.ceil(duration*buf.sampleRate)),buf.sampleRate);
-   const b=off.createBuffer(buf.numberOfChannels,off.length,buf.sampleRate);
-   for(let ch=0;ch<buf.numberOfChannels;ch++)b.copyToChannel(buf.getChannelData(ch).slice(Math.floor(start*buf.sampleRate),Math.floor((start+duration)*buf.sampleRate)),ch);
-   const src=off.createBufferSource();src.buffer=b;src.connect(off.destination);src.start();const rendered=await off.startRendering();
-   const peaks=makeWavePeaks(rendered.getChannelData(0));
+   const firstFrame=Math.max(0,Math.min(buf.length,Math.round(start*buf.sampleRate)));
+   const frameCount=Math.max(1,Math.min(buf.length-firstFrame,Math.round(duration*buf.sampleRate)));
+   const off=new OfflineAudioContext(buf.numberOfChannels,frameCount,buf.sampleRate);
+   const part=off.createBuffer(buf.numberOfChannels,frameCount,buf.sampleRate);
+   for(let ch=0;ch<buf.numberOfChannels;ch++)part.copyToChannel(buf.getChannelData(ch).slice(firstFrame,firstFrame+frameCount),ch);
+   const src=off.createBufferSource();src.buffer=part;src.connect(off.destination);src.start(0);
+   const rendered=await off.startRendering();
+   const peaks=await makeWavePeaksAsync(rendered.getChannelData(0));
    const data=await blobToBase64(new Blob([audioBufferToWav(rendered)],{type:'audio/wav'}));
-   return {data,peaks,sourceDuration:rendered.duration};
+   return {data,peaks,sourceDuration:rendered.duration,duration:rendered.duration};
   };
-  const [left,right]=await Promise.all([makePart(trim,local),makePart(cut,cl.duration-local)]);
+  const [left,right]=await Promise.all([makePart(startA,firstDuration),makePart(startB,secondDuration)]);
   pushHistory();
-  const base={...cl,trimStart:0,trimEnd:0,type:'audio/wav'};
+  const base={...cl,trimStart:0,trimEnd:0,sourceDuration:undefined,type:'audio/wav',recording:false};
   project.tracks[ti].clips.splice(ci,1,
-   {...base,name:cl.name+' A',data:left.data,peaks:left.peaks,sourceDuration:left.sourceDuration,duration:local},
-   {...base,name:cl.name+' B',data:right.data,peaks:right.peaks,sourceDuration:right.sourceDuration,duration:cl.duration-local,offset:(cl.offset||0)+local});
-  render();persist();say('Клип разрезан по курсору.');
+   {...base,name:cl.name+' A',data:left.data,peaks:left.peaks,sourceDuration:left.sourceDuration,duration:left.duration,trimStart:0,trimEnd:0},
+   {...base,name:cl.name+' B',data:right.data,peaks:right.peaks,sourceDuration:right.sourceDuration,duration:right.duration,trimStart:0,trimEnd:0,offset:(Number(cl.offset)||0)+left.duration});
+  render();updateTimelineExtent();updatePlayhead();await persist();say('Клип разрезан по курсору.');
  }catch(e){say('Не удалось разрезать клип: '+e.message)}
 }
 async function mergeClips(a,b){
@@ -2290,7 +2302,7 @@ async function startRecording(){
     const {wav,buffer,peaks}=makeRecordedWav();
     const data=await blobToBase64(wav);cacheAudioBuffer(data,buffer);
     const target=project.tracks[targetTrackIndex];if(!target)throw new Error('Дорожка была удалена во время записи.');
-    const finalClip={name:'Дубль '+(target.clips.filter(c=>c!==previewClip).length+1),recorded:true,data,type:'audio/wav',duration:buffer.duration,offset:Math.max(0,clipStart-(Number(project.latencyCompensationMs)||0)/1000),trimStart:0,peaks};
+    const finalClip={name:'Дубль '+(target.clips.filter(c=>c!==previewClip).length+1),recorded:true,recording:false,data,type:'audio/wav',duration:buffer.duration,sourceDuration:buffer.duration,offset:Math.max(0,clipStart-(Number(project.latencyCompensationMs)||0)/1000),trimStart:0,trimEnd:0,fadeIn:0,fadeOut:0,peaks};
     // Punch-in replacement: keep every old take, but cut out only the time range covered by the new take.
     const takeStart=finalClip.offset,takeEnd=takeStart+finalClip.duration;
     const overlapped=target.clips.filter(c=>c!==previewClip&&c.recorded&&c.data&&
@@ -2715,6 +2727,7 @@ function installStructuralTrackRail(){
   });
   tracks.querySelectorAll(':scope > .track').forEach(row=>{row.style.width='max-content';row.style.minWidth='100%';const lane=row.querySelector('.lane');if(lane){lane.style.width=Math.max(840,Number.parseFloat(lane.style.width)||840)+'px';lane.style.minWidth=lane.style.width}});
   requestAnimationFrame(()=>{const rows=[...tracks.querySelectorAll(':scope > .track')];rows.forEach((row,i)=>{const h=Math.round(row.getBoundingClientRect().height);const info=headers.children[i];if(info){info.style.height=h+'px';info.style.minHeight='0'}row.style.height=h+'px';const lane=row.querySelector('.lane');if(lane)lane.style.height=h+'px'})});
+  updatePlayhead();
  };
  // Reorder track headers with one continuous pointer gesture.
  // Listen on window so moving outside the narrow header column cannot lose the drag.
