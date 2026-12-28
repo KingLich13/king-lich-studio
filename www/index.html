@@ -962,6 +962,7 @@ body.marquee-active{overflow:hidden!important;user-select:none!important;-webkit
 <div class="modal" id="trackModal"><div class="sheet track-settings-sheet"><h3>⚙ Настройки дорожки</h3><label>Название дорожки<input id="trackNameInput" maxlength="48"></label><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="saveTrackSettings">Сохранить</button><button id="deleteTrackSettings" class="danger">Удалить дорожку</button><button id="closeTrackSettings" class="danger">Закрыть</button></div></div></div>
 <div class="modal" id="libraryModal"><div class="sheet" style="max-height:82dvh;overflow:auto"><h3>Библиотека проектов</h3><div id="projectLibraryList"></div><button id="closeLibrary">Закрыть</button></div></div><div class="modal" id="modal"><div class="sheet"><h3>Новый проект</h3><input id="projectName" placeholder="Название проекта" style="width:100%;padding:12px;background:#090909;border:1px solid #555;color:white;border-radius:8px"><button id="createProject">Создать проект</button><button id="cancelModal" class="danger">Отмена</button></div></div>
 <script src="./lame.min.js"></script>
+<script src="./kls-native-bridge.bundle.js"></script>
 <script>
 (()=>{
 'use strict';
@@ -2439,7 +2440,9 @@ async function startRecording(){
   const captureTime=capture.first.frame/capture.first.sampleRate;
   const captureAudibleTime=captureTime-Math.max(0,(ctx?.currentTime||captureTime)-audibleContextTime());
   // Map the first captured PCM frame to the exact audio transport timeline.
-  const clipStart=Math.max(0,playOffset+Math.max(0,captureTime-playStarted));
+  // Anchor the recorded clip to the same audible output clock used by the visible playhead.
+  const clipStart=Math.max(0,playOffset+Math.max(0,captureAudibleTime-playStarted));
+  klsDiagLog('recording.clock_anchor',{playOffset,playStarted,captureTime,captureAudibleTime,clipStart,outputLagMs:Math.round(Math.max(0,(ctx?.currentTime||captureTime)-audibleContextTime())*1000)});
   recordingOriginPosition=clipStart;
   previewClip=beginRecordingPreview(targetTrack,clipStart,captureAudibleTime);
   recorder={state:'recording',stop:()=>{try{recordingWorklet?.port.postMessage('stop')}catch{}}};
@@ -2760,7 +2763,29 @@ klsDiagLoad();
 $('undoBtn').onclick=()=>historyMove(undoStack,redoStack);$('redoBtn').onclick=()=>historyMove(redoStack,undoStack);$('studioSettingsBtn').onclick=()=>$('studioSettingsModal').classList.add('open');
 $('diagnosticsEnabled').checked=klsDiagEnabled;
 $('diagnosticsEnabled').onchange=e=>{klsDiagEnabled=!!e.target.checked;try{localStorage.setItem(KLS_DIAG_KEY+'-enabled',klsDiagEnabled?'1':'0')}catch{};klsDiagLog('diagnostics.enabled',{enabled:klsDiagEnabled});$('diagnosticsStatus').textContent=klsDiagEnabled?'Журнал включён · событий: '+klsDiagEvents.length:'Журнал выключен.'};
-$('exportDiagnostics').onclick=()=>{try{const payload={app:'KING LICH STUDIO',format:1,exportedAt:new Date().toISOString(),events:klsDiagEvents};const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='KLS-diagnostics-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);$('diagnosticsStatus').textContent='Экспортировано событий: '+klsDiagEvents.length}catch(err){$('diagnosticsStatus').textContent='Ошибка экспорта: '+(err.message||err)}};
+$('exportDiagnostics').onclick=async()=>{
+ const stamp=new Date().toISOString(),fileName='KLS-diagnostics-'+stamp.replace(/[:.]/g,'-')+'.json';
+ klsDiagLog('diagnostics.export_requested',{events:klsDiagEvents.length});
+ const payload={app:'KING LICH STUDIO',format:1,exportedAt:stamp,events:klsDiagEvents};
+ const json=JSON.stringify(payload,null,2),file=new File([json],fileName,{type:'application/json'});
+ $('exportDiagnostics').disabled=true;
+ try{
+  if(window.KLSNativeExport?.shareDiagnostics){
+   try{await window.KLSNativeExport.shareDiagnostics(fileName,json);$('diagnosticsStatus').textContent='Журнал передан в меню Android. Выбери, куда сохранить или отправить файл.';return}
+   catch(nativeError){console.warn('Native diagnostics export failed:',nativeError)}
+  }
+  if(navigator.share&&navigator.canShare?.({files:[file]})){
+   await navigator.share({files:[file],title:'Журнал диагностики KING LICH STUDIO',text:'Файл журнала диагностики'});
+   $('diagnosticsStatus').textContent='Файл передан в меню отправки.';return;
+  }
+  const url=URL.createObjectURL(file),a=document.createElement('a');
+  a.href=url;a.download=fileName;a.style.display='none';document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),10000);
+  $('diagnosticsStatus').textContent='Экспорт запущен. Проверь папку загрузок.';
+ }catch(err){
+  $('diagnosticsStatus').textContent=err?.name==='AbortError'?'Экспорт отменён. Журнал не удалён.':'Ошибка экспорта: '+(err?.message||err);
+ }finally{$('exportDiagnostics').disabled=false}
+};
 $('clearDiagnostics').onclick=()=>{if(!confirm('Очистить журнал диагностики?'))return;klsDiagEvents=[];try{localStorage.setItem(KLS_DIAG_KEY,'[]')}catch{};$('diagnosticsStatus').textContent='Журнал очищен.'};
 $('closeStudioSettings').onclick=()=>$('studioSettingsModal').classList.remove('open');$('closeStudioSettingsDone').onclick=()=>$('studioSettingsModal').classList.remove('open');$('closeClipActions').onclick=()=>$('clipActionsModal').classList.remove('open');$('clipActionsModal').addEventListener('click',e=>{if(e.target===$('clipActionsModal'))$('clipActionsModal').classList.remove('open')});$('studioSettingsModal').addEventListener('click',e=>{if(e.target===$('studioSettingsModal'))$('studioSettingsModal').classList.remove('open')});
 $('showTimeline').onclick=()=>{$('timeline').hidden=false;$('lyricsPanel').hidden=true;$('showTimeline').classList.add('active');$('showLyrics').classList.remove('active')};$('showLyrics').onclick=()=>{$('timeline').hidden=true;$('lyricsPanel').hidden=false;$('showLyrics').classList.add('active');$('showTimeline').classList.remove('active')};$('lyricsText').value=project.lyrics||'';$('lyricsText').addEventListener('input',()=>{project.lyrics=$('lyricsText').value;$('lyricsSaveState').textContent='Сохраняю текст…';clearTimeout(window.__lyricsSaveTimer);window.__lyricsSaveTimer=setTimeout(async()=>{await persist();$('lyricsSaveState').textContent='Текст сохранён в проекте.'},350)});$('splitClipBtn').onclick=()=>editSelectedClip('split');$('duplicateClipBtn').onclick=()=>editSelectedClip('duplicate');$('deleteClipBtn').onclick=()=>{if(selectedClips.length>1){const list=[...selectedClips];if(!confirm('Удалить выбранные клипы ('+list.length+')?'))return;pushHistory();list.sort((a,b)=>b.track-a.track||b.clip-a.clip).forEach(x=>project.tracks[x.track]?.clips.splice(x.clip,1));selectedClips=[];selectedClip=null;render();persist();say('Удалено клипов: '+list.length)}else editSelectedClip('delete')};$('fadeClipBtn').onclick=()=>{if(!selectedClip){say('Сначала выбери клип на таймлайне.');return}openDrawer('fade',selectedClip.track)};$('clipGainBtn').onclick=()=>{if(!selectedClip){say('Сначала выбери клип на таймлайне.');return}openDrawer('clipgain',selectedClip.track)};$('mergeClipBtn').onclick=()=>{if(!selectedClip){say('Сначала выбери первый клип.');return}if(mergeMode){mergeMode=false;mergeFirst=null;say('Склейка отменена.')}else{mergeFirst={...selectedClip};mergeMode=true;say('Режим склейки: теперь нажми второй клип на этой же дорожке. Для отмены нажми «СКЛЕИТЬ» ещё раз.')}};$('masteringBtn').onclick=()=>openDrawer('master');$('exportMix').onclick=exportMixdown;$('openFx').onclick=()=>openDrawer('effects');$('openPitch').onclick=()=>{if(selectedClip)openAutoPitch(selectedClip.track,selectedClip.clip);else say('Сначала выбери вокальный клип.');};$('openCleaner').onclick=()=>{if(selectedClip)openSmartClean(selectedClip.track,selectedClip.clip);else say('Сначала выбери вокальный клип.');};$('openMix').onclick=()=>openDrawer('mix');$('closeDrawer').onclick=()=>$('fxDrawer').classList.remove('open');
