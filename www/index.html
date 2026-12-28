@@ -2409,14 +2409,14 @@ async function startRecording(){
  if(recorder&&recorder.state==='recording')return;
  if(!project.tracks.length){say('Сначала добавь вокальную дорожку.');return}
  const targetTrackIndex=activeTrack;if(!project.tracks[targetTrackIndex]){say('Выбранная дорожка больше не существует.');return}
- // Freeze the user's marked position before any asynchronous microphone permission/setup.
- const requestedTransportStart=playing?getPlaybackPosition():Math.max(0,Number(playOffset)||0);
- say('Запрашиваю микрофон…');let previewClip=null;
+ // Microphone and count-in preparation must finish before the recording transport is anchored.
+ say('ПОДГОТОВКА К ЗАПИСИ · микрофон…');let previewClip=null;
  try{
   const media=await startMeter();recordingTrackIndex=targetTrackIndex;
   const targetTrack=project.tracks[targetTrackIndex];
   if($('countIn').checked){await doCountIn();}
-  // Re-anchor playback to the saved cursor position; microphone startup must not move the take.
+  // Read the marked playhead only after preparation; keep it fixed while playback/capture starts.
+  const requestedTransportStart=playing?getPlaybackPosition():Math.max(0,Number(playOffset)||0);
   if(playing)stop();
   playOffset=requestedTransportStart;updatePlayhead();$('clock').textContent=fmt(playOffset);
   await play();
