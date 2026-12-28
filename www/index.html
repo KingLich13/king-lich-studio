@@ -2436,13 +2436,22 @@ async function startRecording(){
   await play();
   if(!playing)throw new Error('Не удалось запустить воспроизведение от отмеченной позиции.');
   if(playing){for(const [key,nodes] of livePlaybackNodes){if(key.startsWith(targetTrackIndex+':')){try{nodes.clipLevel.gain.cancelScheduledValues(ctx.currentTime);nodes.clipLevel.gain.setValueAtTime(0,ctx.currentTime)}catch{}}}}
+  // Wait until the scheduled beat has reached the audible output clock.
+  // Starting capture earlier makes the recording preview jump ahead by the
+  // device output latency, then appear to catch up with the visible playhead.
+  const audibleWaitStarted=performance.now();
+  while(audibleContextTime()+0.002<playStarted&&performance.now()-audibleWaitStarted<1500){
+   await new Promise(resolve=>setTimeout(resolve,8));
+  }
+  const audibleWaitMs=Math.round(performance.now()-audibleWaitStarted);
+  if(audibleContextTime()+0.02<playStarted)throw new Error('Аудиовыход не успел выйти на позицию курсора. Повтори запись.');
   const capture=await createPcmRecorder(media);
   const captureTime=capture.first.frame/capture.first.sampleRate;
-  const captureAudibleTime=captureTime-Math.max(0,(ctx?.currentTime||captureTime)-audibleContextTime());
-  // Map the first captured PCM frame to the exact audio transport timeline.
-  // Anchor the recorded clip to the same audible output clock used by the visible playhead.
+  const outputLagSeconds=Math.max(0,(ctx?.currentTime||captureTime)-audibleContextTime());
+  const captureAudibleTime=captureTime-outputLagSeconds;
+  // Anchor the first captured PCM frame to the same audible clock as the playhead.
   const clipStart=Math.max(0,playOffset+Math.max(0,captureAudibleTime-playStarted));
-  klsDiagLog('recording.clock_anchor',{playOffset,playStarted,captureTime,captureAudibleTime,clipStart,outputLagMs:Math.round(Math.max(0,(ctx?.currentTime||captureTime)-audibleContextTime())*1000)});
+  klsDiagLog('recording.clock_anchor',{playOffset,playStarted,captureTime,captureAudibleTime,clipStart,outputLagMs:Math.round(outputLagSeconds*1000),audibleWaitMs});
   recordingOriginPosition=clipStart;
   previewClip=beginRecordingPreview(targetTrack,clipStart,captureAudibleTime);
   recorder={state:'recording',stop:()=>{try{recordingWorklet?.port.postMessage('stop')}catch{}}};
