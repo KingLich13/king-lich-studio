@@ -1550,9 +1550,12 @@ function installGroupClipDrag(){
  const host=$('tracks');if(!host||host.dataset.groupDragBoundV2)return;host.dataset.groupDragBoundV2='1';
  let active=null,skipClick=false;
  const laneAt=(x,y)=>{
-  const hit=document.elementFromPoint(x,y)?.closest?.('.lane');if(hit)return hit;
+  const hit=document.elementFromPoint(x,y)?.closest?.('.lane');
+  if(hit&&host.contains(hit))return hit;
   const lanes=[...host.querySelectorAll('.lane')];
-  return lanes.find(lane=>{const r=lane.getBoundingClientRect();return y>=r.top&&y<=r.bottom&&x>=r.left&&x<=r.right})||null;
+  let best=null,bestDistance=Infinity;
+  for(const lane of lanes){const r=lane.getBoundingClientRect();if(y<r.top||y>r.bottom)continue;const distance=x<r.left?r.left-x:x>r.right?x-r.right:0;if(distance<bestDistance){best=lane;bestDistance=distance}}
+  return best;
  };
  const trackIndexForLane=lane=>{const row=lane?.closest?.('.track[data-track]');return row?Number(row.dataset.track):-1};
  const clear=()=>{if(!active)return;window.removeEventListener('pointermove',move,true);window.removeEventListener('pointerup',up,true);window.removeEventListener('pointercancel',cancel,true);document.querySelectorAll('.lane.drop-target').forEach(n=>n.classList.remove('drop-target'));active.entries.forEach(x=>x.el?.classList.remove('group-moving'));active.preview?.remove();document.body.classList.remove('clip-cross-dragging');active=null};
@@ -1587,15 +1590,16 @@ function installGroupClipDrag(){
  const beginDrag=a=>{if(a.dragging)return;a.dragging=true;a.entries.forEach(x=>x.el?.classList.add('group-moving'));createPreview(a);document.body.classList.add('clip-cross-dragging')};
  const move=e=>{
   const a=active;if(!a||e.pointerId!==a.id)return;
-  const dx=e.clientX-a.x,dy=e.clientY-a.y;if(!a.dragging&&Math.hypot(dx,dy)>4){a.mode=Math.abs(dx)>=Math.abs(dy)*.8?'horizontal':'cross';beginDrag(a)}
+  const dx=e.clientX-a.x,dy=e.clientY-a.y;if(!a.dragging&&Math.hypot(dx,dy)>4){a.mode='move';beginDrag(a)}
   if(!a.dragging)return;e.preventDefault();
   if(a.preview){a.preview.style.setProperty('left',(e.clientX-a.grabX)+'px','important');a.preview.style.setProperty('top',(e.clientY-a.grabY)+'px','important')}
   document.querySelectorAll('.lane.drop-target').forEach(n=>n.classList.remove('drop-target'));
-  if(a.mode==='horizontal'){a.dest=a.startTrack;a.startLane?.classList.add('drop-target')}else{const lane=laneAt(e.clientX,e.clientY);a.dest=trackIndexForLane(lane);if(lane&&a.dest>=0)lane.classList.add('drop-target')}
+  const lane=laneAt(e.clientX,e.clientY);a.dest=trackIndexForLane(lane);
+  if(lane&&a.dest>=0)lane.classList.add('drop-target')
  };
  const up=async e=>{
   const a=active;if(!a||e.pointerId!==a.id)return;if(!a.dragging){clear();return}
-  const lane=laneAt(e.clientX,e.clientY),dest=a.mode==='horizontal'?a.startTrack:trackIndexForLane(lane);
+  const lane=laneAt(e.clientX,e.clientY),dest=trackIndexForLane(lane);
   const dt=(e.clientX-a.x)/(8*zoom),dTrack=dest-a.startTrack;
   const moving=a.entries.filter(x=>project.tracks[x.track]?.clips.includes(x.clip));
   const plans=moving.map(x=>({entry:x,track:x.track+dTrack,offset:Math.max(0,x.offset+dt)}));
@@ -2107,7 +2111,7 @@ function beginRecordingPreview(track,offset,startedAt=ctx.currentTime){
     g.stroke();
    }
   }
-  const pos=recordingPreview.offset+elapsed,p=$('playhead');if(p){p.style.left=(pos*8*zoom)+'px';p.style.transform='none'}playOffset=pos;$('clock').textContent=fmt(pos);
+  const pos=recordingPreview.offset+elapsed;playOffset=pos;updatePlayhead();$('clock').textContent=fmt(pos);
   if(Math.abs(elapsed-Math.round(elapsed))<.15)updateTimelineExtent();
  },16);
  return clip;
@@ -2182,8 +2186,12 @@ async function startRecording(){
     const data=await blobToBase64(wav);cacheAudioBuffer(data,buffer);
     const target=project.tracks[targetTrackIndex];if(!target)throw new Error('Дорожка была удалена во время записи.');
     const finalClip={name:'Дубль '+(target.clips.filter(c=>c!==previewClip).length+1),recorded:true,data,type:'audio/wav',duration:buffer.duration,offset:Math.max(0,clipStart-(Number(project.latencyCompensationMs)||0)/1000),trimStart:0,peaks};
-    const previewIndex=target.clips.indexOf(previewClip);if(previewIndex>=0)target.clips.splice(previewIndex,1,finalClip);else target.clips.push(finalClip);
-    render();updateTimelineExtent();await persist();say('Запись с аудиочасов сохранена · '+fmt(buffer.duration));
+    // A successful new take replaces previous recorded takes on this track; imported/editing clips remain untouched.
+    const previewIndex=target.clips.indexOf(previewClip);
+    target.clips=target.clips.filter(c=>c===previewClip||!c.recorded);
+    const currentPreviewIndex=target.clips.indexOf(previewClip);
+    if(currentPreviewIndex>=0)target.clips.splice(currentPreviewIndex,1,finalClip);else target.clips.push(finalClip);
+    render();updateTimelineExtent();await persist();say('Новая запись заменила предыдущий дубль на этой дорожке · '+fmt(buffer.duration));
    }catch(e){discardRecordingPreview(previewClip);say('Не удалось сохранить запись: '+e.message)}
    finally{if(recordingPreview?.clip===previewClip){playOffset=recordingPreview.offset+Math.max(0,audibleContextTime()-recordingPreview.startedAt);playStarted=audibleContextTime()}clearInterval(recordingUiTimer);recordingUiTimer=0;recordingPreview=null;recordingTrackIndex=-1;recorder=null;recordingWorklet=null;recordingSilentGain=null;recordingChunks=[];recordingSampleCount=0;cleanupMic()}
   };
