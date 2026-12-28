@@ -724,7 +724,7 @@ html,body{width:100%;max-width:100%;overflow:hidden}body{min-height:100dvh}heade
 #tracks .trackInfo{position:sticky!important;left:0!important;z-index:8!important;align-self:stretch!important;min-height:100%;height:auto;box-sizing:border-box;background:#10100f!important;border-left:1px solid #665333!important;border-right:1px solid #806334!important;border-top:1px solid #30291e!important;border-bottom:1px solid #30291e!important;box-shadow:4px 0 9px #000d!important;overflow:hidden}
 #tracks .lane{position:relative;z-index:1;overflow:hidden!important;isolation:isolate}
 #tracks .clip{z-index:2}
-#tracks .clip .clip-handle{position:absolute!important;top:auto!important;bottom:3px!important;width:18px!important;height:18px!important;min-width:18px!important;padding:0!important;border-radius:50%!important;background:#123b3d!important;border:2px solid #68d6d1!important;box-shadow:0 0 0 2px #071112,0 0 7px #000e!important;z-index:15!important;touch-action:none!important;cursor:ew-resize!important}
+#tracks .clip .clip-handle{position:absolute!important;top:auto!important;bottom:0!important;width:26px!important;height:26px!important;min-width:26px!important;min-height:26px!important;padding:0!important;border-radius:50%!important;background:#123b3d!important;border:2px solid #68d6d1!important;box-shadow:0 0 0 2px #071112,0 0 7px #000e!important;z-index:30!important;pointer-events:auto!important;touch-action:none!important;cursor:ew-resize!important}
 #tracks .clip .clip-handle.left{left:3px!important;right:auto!important}
 #tracks .clip .clip-handle.right{right:3px!important;left:auto!important}
 #tracks .clip .clip-handle:after{content:"";position:absolute;top:4px;width:5px;height:7px;border-top:1.5px solid #c9ffff;border-bottom:1.5px solid #c9ffff}
@@ -1388,56 +1388,80 @@ function render(){
     const done=()=>{handle.removeEventListener('pointermove',move);handle.removeEventListener('pointerup',done);handle.removeEventListener('pointercancel',done);if(changed){persist();say((key==='fadeIn'?'Fade In':'Fade Out')+': '+cl[key].toFixed(2)+' сек.')}};
     handle.addEventListener('pointermove',move);handle.addEventListener('pointerup',done);handle.addEventListener('pointercancel',done);
    })};bindFade(fadeInHandle,'fadeIn');bindFade(fadeOutHandle,'fadeOut');
-   el.addEventListener('pointerdown',e=>{
-    if(cl.recording||e.target.closest?.('audio,.clip-volume'))return;
-    if(e.button!==undefined&&e.button!==0)return;
-    // Resolve the actual handle even when Android WebView reports a nested target.
-    const handle=e.target.closest?.('.clip-handle');
-    const side=handle?(handle.classList.contains('left')?'left':'right'):'move';
-    if(side!=='move'){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation()}
-    const x=e.clientX,orig=Number(cl.offset)||0,dur=Number(cl.duration)||0,trim=Number(cl.trimStart)||0,trimEnd=Number(cl.trimEnd)||0;
-    const sourceDuration=Math.max(Number(cl.sourceDuration)||0,dur+trim+trimEnd,.001);
-    if(side!=='move')cl.sourceDuration=sourceDuration;
-    pushHistory();el.classList.add('selected');
-    // Capture on the grabbed handle itself; this is more reliable for touch PointerEvents
-    // in Android WebView than capturing on the parent clip.
-    const captureTarget=handle||el;
-    try{captureTarget.setPointerCapture(e.pointerId)}catch{}
-    const updateTrimWave=()=>{
+   // Trim handles own their complete pointer gesture; they do not share the
+   // clip-move handler. This avoids WebView touch-target/capture ambiguity.
+   const bindTrimHandle=(handle,side)=>{
+    handle.addEventListener('pointerdown',e=>{
+     if(cl.recording||e.button!==undefined&&e.button!==0)return;
+     e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+     const pointerId=e.pointerId,startX=e.clientX;
+     const origOffset=Number(cl.offset)||0,duration=Number(cl.duration)||0;
+     const trimStart=Number(cl.trimStart)||0,trimEnd=Number(cl.trimEnd)||0;
+     const sourceDuration=Math.max(Number(cl.sourceDuration)||0,duration+trimStart+trimEnd,.001);
+     cl.sourceDuration=sourceDuration;
+     pushHistory();el.classList.add('selected');
+     try{handle.setPointerCapture(pointerId)}catch{}
+     let changed=false;
+     const redraw=()=>{
       const from=Math.max(0,Math.floor((Number(cl.trimStart)||0)/sourceDuration*allPeaks.length));
       const count=Math.max(1,Math.ceil((Number(cl.duration)||0)/sourceDuration*allPeaks.length));
-      const visible=allPeaks.slice(from,Math.min(allPeaks.length,from+count));
-      drawClipWave(wave,visible,Math.max(24,(Number(cl.duration)||0)*8*zoom));
-    };
-    const move=ev=>{
-      if(ev.pointerId!==e.pointerId)return;
+      drawClipWave(wave,allPeaks.slice(from,Math.min(allPeaks.length,from+count)),Math.max(24,(Number(cl.duration)||0)*8*zoom));
+     };
+     const move=ev=>{
+      if(ev.pointerId!==pointerId)return;
       ev.preventDefault();
-      const delta=(ev.clientX-x)/(8*zoom);
-      if(side==='move'){
-        cl.offset=Math.max(0,orig+delta);
-        el.style.left='calc('+(cl.offset*8)+'px * var(--zoom,1))';
-      }else if(side==='right'){
-        const nextTrimEnd=Math.max(0,Math.min(sourceDuration-trim-.2,trimEnd-delta));
-        cl.trimEnd=nextTrimEnd;cl.duration=Math.max(.2,sourceDuration-trim-nextTrimEnd);
-        el.style.width='max(calc(24px * var(--zoom,1)),calc('+(cl.duration*8)+'px * var(--zoom,1)))';updateTrimWave();
+      const delta=(ev.clientX-startX)/(8*zoom);
+      if(side==='left'){
+       const shift=Math.max(-trimStart,Math.min(duration-.2,delta));
+       cl.trimStart=Math.max(0,trimStart+shift);
+       cl.offset=Math.max(0,origOffset+shift);
+       cl.duration=Math.max(.2,sourceDuration-cl.trimStart-trimEnd);
+       el.style.left='calc('+(cl.offset*8)+'px * var(--zoom,1))';
       }else{
-        const shift=Math.max(-trim,Math.min(dur-.2,delta));
-        cl.trimStart=Math.max(0,trim+shift);cl.offset=Math.max(0,orig+shift);
-        cl.duration=Math.max(.2,sourceDuration-cl.trimStart-trimEnd);
-        el.style.left='calc('+(cl.offset*8)+'px * var(--zoom,1))';
-        el.style.width='max(calc(24px * var(--zoom,1)),calc('+(cl.duration*8)+'px * var(--zoom,1)))';updateTrimWave();
+       cl.trimEnd=Math.max(0,Math.min(sourceDuration-trimStart-.2,trimEnd-delta));
+       cl.duration=Math.max(.2,sourceDuration-trimStart-cl.trimEnd);
       }
+      el.style.width='max(calc(24px * var(--zoom,1)),calc('+(cl.duration*8)+'px * var(--zoom,1)))';
+      redraw();changed=true;
+     };
+     const finish=ev=>{
+      if(ev.pointerId!==pointerId)return;
+      handle.removeEventListener('pointermove',move);
+      handle.removeEventListener('pointerup',finish);
+      handle.removeEventListener('pointercancel',finish);
+      el.classList.remove('selected');
+      if(changed){updateTimelineExtent();persist();say(side==='left'?'Начало клипа обрезано.':'Конец клипа обрезан.')}
+     };
+     handle.addEventListener('pointermove',move);
+     handle.addEventListener('pointerup',finish);
+     handle.addEventListener('pointercancel',finish);
+    });
+   };
+   bindTrimHandle(el.querySelector('.clip-handle.left'),'left');
+   bindTrimHandle(el.querySelector('.clip-handle.right'),'right');
+   // The clip body remains responsible only for moving the clip.
+   el.addEventListener('pointerdown',e=>{
+    if(cl.recording||e.target.closest?.('.clip-handle,audio,.clip-volume'))return;
+    if(e.button!==undefined&&e.button!==0)return;
+    const x=e.clientX,orig=Number(cl.offset)||0;
+    pushHistory();el.classList.add('selected');
+    try{el.setPointerCapture(e.pointerId)}catch{}
+    const move=ev=>{
+     if(ev.pointerId!==e.pointerId)return;
+     ev.preventDefault();
+     cl.offset=Math.max(0,orig+(ev.clientX-x)/(8*zoom));
+     el.style.left='calc('+(cl.offset*8)+'px * var(--zoom,1))';
     };
     const up=ev=>{
-      if(ev.pointerId!==e.pointerId)return;
-      captureTarget.removeEventListener('pointermove',move);
-      captureTarget.removeEventListener('pointerup',up);
-      captureTarget.removeEventListener('pointercancel',up);
-      el.classList.remove('selected');updateTimelineExtent();persist();
+     if(ev.pointerId!==e.pointerId)return;
+     el.removeEventListener('pointermove',move);
+     el.removeEventListener('pointerup',up);
+     el.removeEventListener('pointercancel',up);
+     el.classList.remove('selected');updateTimelineExtent();persist();
     };
-    captureTarget.addEventListener('pointermove',move);
-    captureTarget.addEventListener('pointerup',up);
-    captureTarget.addEventListener('pointercancel',up);
+    el.addEventListener('pointermove',move);
+    el.addEventListener('pointerup',up);
+    el.addEventListener('pointercancel',up);
    });
    lane.append(el)
   });
