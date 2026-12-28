@@ -1716,6 +1716,10 @@ function installGroupClipDrag(){
   const refs=group?selectedClips:[{track:ti,clip:ci}];
   const entries=refs.map(v=>{const track=project.tracks[v.track],clip=track?.clips[v.clip];return track&&clip?{clip,offset:Number(clip.offset)||0,track:v.track,el:host.querySelector('.clip[data-track="'+v.track+'"][data-clip="'+v.clip+'"]')}:null}).filter(Boolean);
   if(!entries.length)return;
+  // Select immediately on press so the bottom clip action rail appears without requiring a drag.
+  if(!group){selectedClip={track:ti,clip:ci};selectedClips=[{track:ti,clip:ci}];document.querySelectorAll('.clip.selected').forEach(node=>node.classList.remove('selected'))}
+  refs.forEach(v=>host.querySelector('.clip[data-track="'+v.track+'"][data-clip="'+v.clip+'"]')?.classList.add('selected'));
+  updateSelectionActions();updateClipQuickBar();
   e.preventDefault?.();e.stopPropagation?.();e.stopImmediatePropagation?.();
   const rect=el.getBoundingClientRect();
   active={id,x,y,input,startTrack:ti,entries,anchorEl:el,dragging:false,dest:ti,preview:null,grabX:Math.max(0,Math.min(rect.width,x-rect.left)),grabY:Math.max(0,Math.min(rect.height,y-rect.top))};
