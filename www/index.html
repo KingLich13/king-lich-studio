@@ -1223,7 +1223,8 @@ function scheduleWaveformPersist(){
  window.__klsWavePersistTimer=setTimeout(()=>persist(),1400);
 }
 function hydrateClipWave(ti,ci,clip){
- if(!clip?.data||!Array.isArray(clip.peaks)||clip.peaks.length>=512||waveHydrating.has(clip))return;
+ const sourceDuration=Math.max(Number(clip?.sourceDuration)||((Number(clip?.duration)||0)+(Number(clip?.trimStart)||0)+(Number(clip?.trimEnd)||0)),.001),targetBins=Math.min(16384,Math.max(512,Math.ceil(sourceDuration*240)));
+ if(!clip?.data||!Array.isArray(clip.peaks)||clip.peaks.length>=targetBins*.92||waveHydrating.has(clip))return;
  waveHydrating.add(clip);
  (async()=>{try{
   const decoded=await decodeCachedAudio(clip.data);
