@@ -2665,36 +2665,66 @@ function installStructuralTrackRail(){
   tracks.querySelectorAll(':scope > .track').forEach(row=>{row.style.width='max-content';row.style.minWidth='100%';const lane=row.querySelector('.lane');if(lane){lane.style.width=Math.max(840,Number.parseFloat(lane.style.width)||840)+'px';lane.style.minWidth=lane.style.width}});
   requestAnimationFrame(()=>{const rows=[...tracks.querySelectorAll(':scope > .track')];rows.forEach((row,i)=>{const h=Math.round(row.getBoundingClientRect().height);const info=headers.children[i];if(info){info.style.height=h+'px';info.style.minHeight='0'}row.style.height=h+'px';const lane=row.querySelector('.lane');if(lane)lane.style.height=h+'px'})});
  };
- // Reliable touch reorder: hold a header, then drag it over another header.
- let press=null,timer=0,dragging=false,targetIndex=-1;
- const clearDrag=()=>{clearTimeout(timer);headers.querySelectorAll('.track-dragging,.drop-before,.drop-after').forEach(x=>x.classList.remove('track-dragging','drop-before','drop-after'));press=null;dragging=false;targetIndex=-1};
+ // Reorder track headers with one continuous pointer gesture.
+ // Listen on window so moving outside the narrow header column cannot lose the drag.
+ let press=null,dragging=false,targetIndex=-1;
+ const detachTrackReorder=()=>{
+  window.removeEventListener('pointermove',moveTrackReorder,true);
+  window.removeEventListener('pointerup',finishTrackReorder,true);
+  window.removeEventListener('pointercancel',cancelTrackReorder,true);
+ };
+ const clearTrackReorder=()=>{
+  detachTrackReorder();
+  headers.querySelectorAll('.track-dragging,.drop-before,.drop-after').forEach(x=>x.classList.remove('track-dragging','drop-before','drop-after'));
+  press=null;dragging=false;targetIndex=-1;
+ };
+ const moveTrackReorder=e=>{
+  if(!press||press.id!==e.pointerId)return;
+  if(!dragging){
+   if(Math.hypot(e.clientX-press.startX,e.clientY-press.startY)<6)return;
+   dragging=true;press.info.classList.add('track-dragging');
+  }
+  e.preventDefault();
+  const under=[...headers.children].find(el=>{
+   if(el===press.info)return false;
+   const r=el.getBoundingClientRect();
+   return e.clientY>=r.top&&e.clientY<r.bottom;
+  });
+  headers.querySelectorAll('.drop-before,.drop-after').forEach(x=>x.classList.remove('drop-before','drop-after'));
+  if(!under){targetIndex=-1;return}
+  const idx=[...headers.children].indexOf(under),r=under.getBoundingClientRect();
+  const after=e.clientY>r.top+r.height/2;
+  targetIndex=idx+(after?1:0);
+  under.classList.add(after?'drop-after':'drop-before');
+ };
+ const finishTrackReorder=e=>{
+  if(!press||press.id!==e.pointerId)return;
+  const from=press.index,wasDragging=dragging;
+  let to=targetIndex;
+  clearTrackReorder();
+  if(!wasDragging||to<0)return;
+  if(to>from)to--;
+  to=Math.max(0,Math.min(project.tracks.length-1,to));
+  if(to!==from){
+   pushHistory();
+   const moved=project.tracks.splice(from,1)[0];
+   project.tracks.splice(to,0,moved);
+   activeTrack=to;render();persist();
+   say('Порядок дорожек изменён: позиция '+(to+1)+'.');
+  }
+ };
+ const cancelTrackReorder=e=>{if(press&&press.id===e.pointerId)clearTrackReorder()};
  headers.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation()});
  headers.addEventListener('pointerdown',e=>{
   const info=e.target.closest('.trackInfo');
-  if(!info||e.target.closest('button,input,select,label,audio')||e.button!==0)return;
+  if(!info||e.target.closest('button,input,select,label,audio')||e.button!==0||press)return;
   const index=[...headers.children].indexOf(info);if(index<0)return;
-  press={id:e.pointerId,index,startY:e.clientY,info};
-  try{headers.setPointerCapture(e.pointerId)}catch{}
-  timer=setTimeout(()=>{if(press?.id===e.pointerId){dragging=true;targetIndex=index;info.classList.add('track-dragging');say('Дорожка захвачена — перетащи её на нужное место.')}},420);
+  press={id:e.pointerId,index,info,startX:e.clientX,startY:e.clientY};
+  targetIndex=index;
+  window.addEventListener('pointermove',moveTrackReorder,true);
+  window.addEventListener('pointerup',finishTrackReorder,true);
+  window.addEventListener('pointercancel',cancelTrackReorder,true);
  });
- headers.addEventListener('pointermove',e=>{
-  if(!press||press.id!==e.pointerId)return;
-  if(!dragging){if(Math.abs(e.clientY-press.startY)>10)clearTimeout(timer);return}
-  e.preventDefault();
-  const under=[...headers.children].find(el=>{const r=el.getBoundingClientRect();return e.clientY>=r.top&&e.clientY<=r.bottom});
-  headers.querySelectorAll('.drop-before,.drop-after').forEach(x=>x.classList.remove('drop-before','drop-after'));
-  if(!under){targetIndex=-1;return}
-  const idx=[...headers.children].indexOf(under),r=under.getBoundingClientRect(),after=e.clientY>r.top+r.height/2;
-  targetIndex=idx+(after?1:0);
-  if(under!==press.info)under.classList.add(after?'drop-after':'drop-before');
- });
- const finish=e=>{
-  if(!press||press.id!==e.pointerId)return;
-  clearTimeout(timer);const from=press.index;let to=targetIndex;const wasDragging=dragging;clearDrag();
-  if(!wasDragging)return;if(to>from)to--;to=Math.max(0,Math.min(project.tracks.length-1,to));
-  if(to!==from){pushHistory();const moved=project.tracks.splice(from,1)[0];project.tracks.splice(to,0,moved);activeTrack=to;render();persist();say('Порядок дорожек изменён: позиция '+(to+1)+'.')}
- };
- headers.addEventListener('pointerup',finish);headers.addEventListener('pointercancel',clearDrag);headers.addEventListener('lostpointercapture',clearDrag);
  timeline.dataset.railReady='1';
 }
 installStructuralTrackRail();
