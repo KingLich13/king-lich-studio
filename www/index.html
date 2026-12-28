@@ -1700,7 +1700,8 @@ function installGroupClipDrag(){
  // Touch PointerEvents are deliberately ignored; native Touch Events own that gesture.
  window.addEventListener('pointerdown',e=>{
   if(e.pointerType==='touch'){
-   if(e.target?.closest?.('.clip[data-track][data-clip]')){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation()}
+   const clip=e.target?.closest?.('.clip[data-track][data-clip]');
+   if(clip&&!e.target.closest('input,audio,.clip-handle,.fade-handle,.fade-readout,.clip-volume')){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation()}
    return;
   }
   start(e,e.clientX,e.clientY,e.pointerId,'pointer');
