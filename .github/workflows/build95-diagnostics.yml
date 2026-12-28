@@ -23,6 +23,8 @@ jobs:
           node --check /tmp/kls.js
       - name: Install Capacitor
         run: npm install
+      - name: Bundle native Android file sharing
+        run: npx esbuild www/kls-native-bridge-entry.js --bundle --format=iife --target=es2020 --outfile=www/kls-native-bridge.bundle.js
       - name: Add Android platform
         run: npx cap add android
       - name: Sync app assets
