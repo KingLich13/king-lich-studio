@@ -2154,22 +2154,36 @@ function editSelectedClip(action){
  if(action==='delete')deleteClip(track,clip);
 }
 
+function timelineHeadOffset(){
+ const lane=$('tracks')?.querySelector('.track .lane');
+ if(lane&&Number.isFinite(lane.offsetLeft))return lane.offsetLeft;
+ const raw=getComputedStyle(document.documentElement).getPropertyValue('--track-head');
+ return Math.max(0,parseFloat(raw)||150);
+}
+function timelineXFromClient(clientX){
+ const lane=$('tracks')?.querySelector('.track .lane');
+ if(lane){const rect=lane.getBoundingClientRect();return Math.max(0,clientX-rect.left)}
+ const viewport=document.querySelector('.timeline-main .track-lanes-viewport')||$('timeline');
+ if(!viewport)return 0;
+ return Math.max(0,clientX-viewport.getBoundingClientRect().left+viewport.scrollLeft-timelineHeadOffset());
+}
 function updatePlayhead(){
  const p=$('playhead');if(!p)return;
- p.style.left=(playOffset*8*zoom)+'px';p.style.transform='none';
+ const head=timelineHeadOffset(),x=head+playOffset*8*zoom;
+ p.style.left=x+'px';p.style.transform='none';
  const ruler=document.querySelector('.timeline-main .ruler')||document.querySelector('.ruler');
  let knob=ruler?.querySelector('.playhead-handle')||document.querySelector('.playhead-handle');
  document.querySelectorAll('.playhead-handle').forEach((node,index)=>{if(index>0)node.remove()});
  if(!knob){
   knob=document.createElement('button');knob.type='button';knob.className='playhead-handle';knob.setAttribute('aria-label','Переместить курсор воспроизведения');knob.title='Зажми и перетащи курсор по таймлайну';
-  let dragRaf=0,pendingX=null,dragRect=null;
+  let dragRaf=0,pendingX=null;
   const finish=ev=>{if(dragRaf)cancelAnimationFrame(dragRaf);dragRaf=0;pendingX=null;try{if(knob.hasPointerCapture(ev.pointerId))knob.releasePointerCapture(ev.pointerId)}catch{}knob.removeEventListener('pointermove',move);knob.removeEventListener('pointerup',finish);knob.removeEventListener('pointercancel',finish)};
-  const move=ev=>{pendingX=ev.clientX;if(!dragRaf)dragRaf=requestAnimationFrame(()=>{dragRaf=0;if(pendingX===null)return;const viewport=document.querySelector('.timeline-main .track-lanes-viewport')||$('timeline');if(!viewport)return;const laneLeft=viewport.id==='timeline'?Math.max(0,$('tracks').getBoundingClientRect().left-dragRect.left):0;const x=pendingX-dragRect.left+viewport.scrollLeft-laneLeft;playOffset=Math.max(0,x/(8*zoom));p.style.left=(playOffset*8*zoom)+'px';knob.style.left=(playOffset*8*zoom)+'px';$('clock').textContent=fmt(playOffset);pendingX=null})};
-  knob.addEventListener('pointerdown',e=>{if(e.button!==undefined&&e.button!==0)return;e.preventDefault();e.stopPropagation();const viewport=document.querySelector('.timeline-main .track-lanes-viewport');dragRect=(viewport||$('timeline')).getBoundingClientRect();knob.setPointerCapture(e.pointerId);knob.addEventListener('pointermove',move);knob.addEventListener('pointerup',finish);knob.addEventListener('pointercancel',finish)});
+  const move=ev=>{pendingX=ev.clientX;if(!dragRaf)dragRaf=requestAnimationFrame(()=>{dragRaf=0;if(pendingX===null)return;playOffset=timelineXFromClient(pendingX)/(8*zoom);const px=timelineHeadOffset()+playOffset*8*zoom;p.style.left=px+'px';knob.style.left=px+'px';$('clock').textContent=fmt(playOffset);pendingX=null})};
+  knob.addEventListener('pointerdown',e=>{if(e.button!==undefined&&e.button!==0)return;e.preventDefault();e.stopPropagation();knob.setPointerCapture(e.pointerId);knob.addEventListener('pointermove',move);knob.addEventListener('pointerup',finish);knob.addEventListener('pointercancel',finish)});
   if(ruler){ruler.style.position='relative';ruler.append(knob)}else p.append(knob);
  }
  if(ruler&&knob.parentElement!==ruler)ruler.append(knob);
- knob.style.left=(playOffset*8*zoom)+'px';
+ knob.style.left=x+'px';
 }
 // Read the audio output clock, not a JS timer. Where supported, map the
 // output timestamp back to the audio-context timeline so the cursor follows
@@ -2193,17 +2207,14 @@ function getPlaybackPosition(){
 }
 function animatePlayhead(){
  if(!playing){playheadRaf=0;return}
- const pos=getPlaybackPosition(),p=$('playhead');
- if(p){p.style.left=(pos*8*zoom)+'px';const knob=document.querySelector('.timeline-main .ruler .playhead-handle,.ruler .playhead-handle');if(knob)knob.style.left=(pos*8*zoom)+'px';}
+ const pos=getPlaybackPosition(),p=$('playhead'),px=timelineHeadOffset()+pos*8*zoom;
+ if(p)p.style.left=px+'px';
+ const knob=document.querySelector('.timeline-main .ruler .playhead-handle,.ruler .playhead-handle');if(knob)knob.style.left=px+'px';
  const now=performance.now();if(now-lastPlayheadClock>50){$('clock').textContent=fmt(pos);lastPlayheadClock=now}
  playheadRaf=requestAnimationFrame(animatePlayhead);
 }
 function seekTimeline(clientX){
- const viewport=document.querySelector('.timeline-main .track-lanes-viewport')||$('timeline');if(!viewport)return;
- const rect=viewport.getBoundingClientRect();
- const laneLeft=viewport.id==='timeline'?Math.max(0,$('tracks').getBoundingClientRect().left-rect.left):0;
- const x=clientX-rect.left+viewport.scrollLeft-laneLeft;
- playOffset=Math.max(0,x/(8*zoom));
+ playOffset=timelineXFromClient(clientX)/(8*zoom);
  updatePlayhead();$('clock').textContent=fmt(playOffset);
  if(playing){playSources.forEach(src=>{try{src.stop()}catch{}});playSources=[];livePlaybackNodes.clear();playing=false;play();}
 }
