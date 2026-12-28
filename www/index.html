@@ -1547,93 +1547,116 @@ async function makeClipRangePart(clip,from,duration,newOffset,suffix){
 }
 /* Drag a selected multi-track clip group horizontally as one arrangement. */
 function installGroupClipDrag(){
- const host=$('tracks');if(!host||host.dataset.groupDragBoundV2)return;host.dataset.groupDragBoundV2='1';
+ const host=$('tracks');
+ if(!host||host.dataset.groupDragBoundV3)return;
+ host.dataset.groupDragBoundV3='1';
  let active=null,skipClick=false;
- // Resolve the destination by the TRACK ROW's vertical bounds, not by hit-testing
- // the lane. On Android, pointer capture + sticky track headers can make
- // elementFromPoint() report the wrong element (or the header instead of the lane).
- const trackAt=(x,y)=>{
-  const rows=[...host.querySelectorAll('.track[data-track]')];
-  const hit=document.elementFromPoint(x,y)?.closest?.('.track[data-track]');
-  if(hit&&host.contains(hit))return hit;
-  for(const row of rows){const r=row.getBoundingClientRect();if(y>=r.top&&y<r.bottom)return row}
+ const viewport=()=>document.querySelector('.timeline-main .track-lanes-viewport');
+ // Определяем дорожку только по реальным прямоугольникам lane.
+ // elementFromPoint здесь намеренно не используется: sticky rail и ghost
+ // на Android WebView могут возвращать исходную дорожку вместо целевой.
+ const laneAt=(x,y)=>{
+  const view=viewport(),vr=view?.getBoundingClientRect();
+  if(!view||!vr||x<vr.left||x>vr.right||y<vr.top||y>vr.bottom)return null;
+  for(const row of host.querySelectorAll(':scope > .track[data-track]')){
+   const lane=row.querySelector(':scope > .lane');if(!lane)continue;
+   const r=lane.getBoundingClientRect();
+   if(y>=r.top&&y<r.bottom&&x>=r.left&&x<=r.right)return lane;
+  }
   return null;
  };
- const laneAt=(x,y)=>trackAt(x,y)?.querySelector('.lane')||null;
  const trackIndexForLane=lane=>{const row=lane?.closest?.('.track[data-track]');return row?Number(row.dataset.track):-1};
- const clear=()=>{if(!active)return;window.removeEventListener('pointermove',move,true);window.removeEventListener('pointerup',up,true);window.removeEventListener('pointercancel',cancel,true);document.querySelectorAll('.lane.drop-target').forEach(n=>n.classList.remove('drop-target'));active.entries.forEach(x=>x.el?.classList.remove('group-moving'));active.preview?.remove();document.body.classList.remove('clip-cross-dragging');active=null};
+ const detach=()=>{
+  if(!active)return;
+  if(active.input==='pointer'){
+   window.removeEventListener('pointermove',move,true);
+   window.removeEventListener('pointerup',up,true);
+   window.removeEventListener('pointercancel',cancel,true);
+  }else{
+   window.removeEventListener('touchmove',touchMove,true);
+   window.removeEventListener('touchend',touchEnd,true);
+   window.removeEventListener('touchcancel',touchCancel,true);
+  }
+ };
+ const clear=()=>{
+  if(!active)return;
+  detach();
+  document.querySelectorAll('.lane.drop-target').forEach(n=>n.classList.remove('drop-target'));
+  active.entries.forEach(x=>x.el?.classList.remove('group-moving'));
+  active.preview?.remove();
+  document.body.classList.remove('clip-cross-dragging');
+  active=null;
+ };
  const createPreview=a=>{
   const anchor=a.entries.find(x=>x.el===a.anchorEl)||a.entries[0],anchorRect=anchor?.el?.getBoundingClientRect();
   if(!anchorRect)return;
-  const wrap=document.createElement('div');
-  wrap.className='clip-drag-preview';
+  const wrap=document.createElement('div');wrap.className='clip-drag-preview';
   Object.assign(wrap.style,{position:'fixed',left:(a.x-a.grabX)+'px',top:(a.y-a.grabY)+'px',width:'0px',height:'0px',zIndex:'2147483647',opacity:'.68',pointerEvents:'none',margin:'0',padding:'0',overflow:'visible',transform:'none',boxSizing:'border-box'});
-  wrap.style.setProperty('position','fixed','important');wrap.style.setProperty('z-index','2147483647','important');wrap.style.setProperty('opacity','.68','important');wrap.style.setProperty('pointer-events','none','important');wrap.style.setProperty('overflow','visible','important');
+  ['position','z-index','opacity','pointer-events','overflow'].forEach((p,i)=>wrap.style.setProperty(p,['fixed','2147483647','.68','none','visible'][i],'important'));
   a.entries.forEach(entry=>{
    const source=entry.el;if(!source)return;
    const rect=source.getBoundingClientRect(),clone=source.cloneNode(true);
    clone.classList.remove('selected','group-moving');
    clone.querySelectorAll('audio,button,input').forEach(n=>n.remove());
    Object.assign(clone.style,{position:'absolute',display:'block',left:(rect.left-anchorRect.left)+'px',top:(rect.top-anchorRect.top)+'px',width:rect.width+'px',height:rect.height+'px',minWidth:'0',maxWidth:'none',margin:'0',transform:'none',opacity:'1',pointerEvents:'none',overflow:'hidden',boxSizing:'border-box'});
-   ['position','display','left','top','width','height','min-width','max-width','margin','transform','opacity','pointer-events','overflow','box-sizing'].forEach((prop)=>clone.style.setProperty(prop,clone.style.getPropertyValue(prop),'important'));
-   const sourceCanvases=[...source.querySelectorAll('canvas')],ghostCanvases=[...clone.querySelectorAll('canvas')];
-   sourceCanvases.forEach((original,index)=>{
-    const ghost=ghostCanvases[index];if(!ghost)return;
-    ghost.width=original.width;ghost.height=original.height;
-    ghost.style.width=original.style.width||getComputedStyle(original).width;
-    ghost.style.height=original.style.height||getComputedStyle(original).height;
-    const waveContext=ghost.getContext('2d');
-    if(waveContext&&original.width&&original.height){try{waveContext.drawImage(original,0,0)}catch{}}
-   });
+   const canvases=[...source.querySelectorAll('canvas')],ghosts=[...clone.querySelectorAll('canvas')];
+   canvases.forEach((original,i)=>{const ghost=ghosts[i];if(!ghost)return;ghost.width=original.width;ghost.height=original.height;const c=ghost.getContext('2d');if(c&&original.width&&original.height){try{c.drawImage(original,0,0)}catch{}}});
    clone.querySelectorAll('.wave').forEach(w=>{w.style.setProperty('opacity','1','important');w.style.setProperty('visibility','visible','important')});
    wrap.append(clone);
   });
   a.preview=wrap;document.body.append(wrap);
  };
- const beginDrag=a=>{if(a.dragging)return;a.dragging=true;a.entries.forEach(x=>x.el?.classList.add('group-moving'));createPreview(a);document.body.classList.add('clip-cross-dragging')};
- const move=e=>{
+ const beginDrag=a=>{
+  if(a.dragging)return;
+  a.dragging=true;a.entries.forEach(x=>x.el?.classList.add('group-moving'));
+  createPreview(a);document.body.classList.add('clip-cross-dragging');
+ };
+ const move=(e)=>{
   const a=active;if(!a||e.pointerId!==a.id)return;
-  const dx=e.clientX-a.x,dy=e.clientY-a.y;if(!a.dragging&&Math.hypot(dx,dy)>4){a.mode='move';beginDrag(a)}
-  if(!a.dragging)return;e.preventDefault();
+  const dx=e.clientX-a.x,dy=e.clientY-a.y;
+  if(!a.dragging&&Math.hypot(dx,dy)>5)beginDrag(a);
+  if(!a.dragging)return;
+  e.preventDefault?.();
   if(a.preview){a.preview.style.setProperty('left',(e.clientX-a.grabX)+'px','important');a.preview.style.setProperty('top',(e.clientY-a.grabY)+'px','important')}
   document.querySelectorAll('.lane.drop-target').forEach(n=>n.classList.remove('drop-target'));
   const lane=laneAt(e.clientX,e.clientY);a.dest=trackIndexForLane(lane);
-  if(lane&&a.dest>=0)lane.classList.add('drop-target')
+  if(lane&&a.dest>=0)lane.classList.add('drop-target');
  };
- const up=async e=>{
-  const a=active;if(!a||e.pointerId!==a.id)return;if(!a.dragging){clear();return}
-  const lane=laneAt(e.clientX,e.clientY),dest=trackIndexForLane(lane);
-  const dt=(e.clientX-a.x)/(8*zoom),dTrack=dest-a.startTrack;
-  const moving=a.entries.filter(x=>project.tracks[x.track]?.clips.includes(x.clip));
-  const plans=moving.map(x=>({entry:x,track:x.track+dTrack,offset:Math.max(0,x.offset+dt)}));
-  const overlap=(x,y)=>{const xs=Math.max(0,Number(x.offset)||0),ys=Math.max(0,Number(y.offset)||0),xe=xs+Math.max(.001,Number(x.duration)||.001),ye=ys+Math.max(.001,Number(y.duration)||.001);return xs<ye-.0001&&ys<xe-.0001};
-  let error='';
-  if(dest<0||!project.tracks[dest])error='Отпусти клип внутри дорожки.';
-  else if(plans.some(p=>p.track<0||p.track>=project.tracks.length))error='Для переноса группы не хватает дорожек.';
-  const movingSet=new Set(moving.map(x=>x.clip));
-  const replaceSet=new Set();
-  if(!error)for(const p of plans){
-   const test={...p.entry.clip,offset:p.offset};
-   project.tracks[p.track].clips.forEach(c=>{if(!movingSet.has(c)&&overlap(test,c))replaceSet.add(c)});
-  }
-  if(!error)for(let i=0;i<plans.length;i++)for(let j=i+1;j<plans.length;j++){
-   if(plans[i].track===plans[j].track&&overlap({...plans[i].entry.clip,offset:plans[i].offset},{...plans[j].entry.clip,offset:plans[j].offset})){error='Перенос отменён: выбранные клипы столкнутся друг с другом.';break}
-  }
-  if(error)say(error);
-  else if(plans.length){
+ const up=async(e)=>{
+  const a=active;if(!a||e.pointerId!==a.id)return;
+  if(!a.dragging){clear();return}
+  try{
+   const lane=laneAt(e.clientX,e.clientY),dest=trackIndexForLane(lane);
+   const dt=(e.clientX-a.x)/(8*zoom),dTrack=dest-a.startTrack;
+   const moving=a.entries.filter(x=>project.tracks[x.track]?.clips.includes(x.clip));
+   const plans=moving.map(x=>({entry:x,track:x.track+dTrack,offset:Math.max(0,x.offset+dt)}));
+   const overlap=(x,y)=>{const xs=Math.max(0,Number(x.offset)||0),ys=Math.max(0,Number(y.offset)||0),xe=xs+Math.max(.001,Number(x.duration)||.001),ye=ys+Math.max(.001,Number(y.duration)||.001);return xs<ye-.0001&&ys<xe-.0001};
+   let error='';
+   if(dest<0||!project.tracks[dest])error='Отпусти клип внутри области дорожки.';
+   else if(plans.some(p=>p.track<0||p.track>=project.tracks.length))error='Для переноса группы не хватает дорожек.';
+   const movingSet=new Set(moving.map(x=>x.clip)),replaceSet=new Set();
+   if(!error)for(const p of plans){
+    const test={...p.entry.clip,offset:p.offset};
+    project.tracks[p.track].clips.forEach(c=>{if(!movingSet.has(c)&&overlap(test,c))replaceSet.add(c)});
+   }
+   if(!error)for(let i=0;i<plans.length;i++)for(let j=i+1;j<plans.length;j++){
+    if(plans[i].track===plans[j].track&&overlap({...plans[i].entry.clip,offset:plans[i].offset},{...plans[j].entry.clip,offset:plans[j].offset})){error='Перенос отменён: выбранные клипы столкнутся друг с другом.';break}
+   }
+   if(error){say(error);return}
+   if(!plans.length)return;
    const preserved=[];
    for(const original of replaceSet){
     const owner=project.tracks.find(t=>t.clips.includes(original));if(!owner)continue;
-    const ti=project.tracks.indexOf(owner),start=Math.max(0,Number(original.offset)||0),end=start+Math.max(.001,Number(original.duration)||.001);
+    const ti=project.tracks.indexOf(owner),start= Math.max(0,Number(original.offset)||0),end=start+Math.max(.001,Number(original.duration)||.001);
     const cuts=plans.filter(p=>p.track===ti&&overlap(original,{offset:p.offset,duration:p.entry.clip.duration})).map(p=>[Math.max(start,p.offset),Math.min(end,p.offset+Math.max(.001,Number(p.entry.clip.duration)||.001))]).sort((x,y)=>x[0]-y[0]);
     const merged=[];for(const cut of cuts){const last=merged[merged.length-1];if(last&&cut[0]<=last[1]+.0001)last[1]=Math.max(last[1],cut[1]);else merged.push([...cut])}
     let cursor=start,partNo=0;
-    for(const cut of merged){if(cut[0]-cursor>.02){preserved.push({track:ti,clip:await makeClipRangePart(original,cursor-start,cut[0]-cursor,cursor,' · сохранённое '+(++partNo))})}cursor=Math.max(cursor,cut[1])}
+    for(const cut of merged){if(cut[0]-cursor>.02)preserved.push({track:ti,clip:await makeClipRangePart(original,cursor-start,cut[0]-cursor,cursor,' · сохранённое '+(++partNo))});cursor=Math.max(cursor,cut[1])}
     if(end-cursor>.02)preserved.push({track:ti,clip:await makeClipRangePart(original,cursor-start,end-cursor,cursor,' · сохранённое '+(++partNo))});
    }
    pushHistory();
    moving.forEach(x=>{const owner=project.tracks[x.track],ix=owner.clips.indexOf(x.clip);if(ix>=0)owner.clips.splice(ix,1)});
-   replaceSet.forEach(c=>{project.tracks.forEach(t=>{const ix=t.clips.indexOf(c);if(ix>=0)t.clips.splice(ix,1)})});
+   replaceSet.forEach(c=>project.tracks.forEach(t=>{const ix=t.clips.indexOf(c);if(ix>=0)t.clips.splice(ix,1)}));
    preserved.forEach(p=>project.tracks[p.track].clips.push(p.clip));
    plans.forEach(p=>{p.entry.clip.offset=p.offset;project.tracks[p.track].clips.push(p.entry.clip)});
    plans.forEach(p=>project.tracks[p.track].clips.sort((x,y)=>(Number(x.offset)||0)-(Number(y.offset)||0)));
@@ -1641,22 +1664,55 @@ function installGroupClipDrag(){
    selectedClips=plans.map(p=>({track:p.track,clip:project.tracks[p.track].clips.indexOf(p.entry.clip)})).filter(x=>x.clip>=0);
    selectedClip=selectedClips[0]||null;
    selectedClips.forEach(x=>host.querySelector('.clip[data-track="'+x.track+'"][data-clip="'+x.clip+'"]')?.classList.add('selected'));
-   updateSelectionActions();updateClipQuickBar();persist();say('Группа перенесена: сохранены дорожки и взаимное расположение клипов.');
-  }
-  skipClick=true;setTimeout(()=>{skipClick=false},180);clear();
+   updateSelectionActions();updateClipQuickBar();persist();
+   say('Клип перемещён. Положение и взаимное расположение выбранной группы сохранены.');
+  }catch(err){say('Не удалось переместить клип: '+(err?.message||err))}
+  finally{skipClick=true;setTimeout(()=>{skipClick=false},180);clear()}
  };
  const cancel=e=>{if(active&&e.pointerId===active.id)clear()};
- host.addEventListener('click',e=>{if(skipClick&&e.target.closest('.clip')){skipClick=false;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation()}},true);
- host.addEventListener('contextmenu',e=>{if(e.target.closest('.clip')){e.preventDefault();e.stopPropagation()}},true);
- host.addEventListener('pointerdown',e=>{
-  const el=e.target.closest?.('.clip[data-track][data-clip]');if(!el||e.button!==0||e.target.closest('input,audio,.clip-handle,.fade-handle,.fade-readout,.clip-volume'))return;
-  const ti=Number(el.dataset.track),ci=Number(el.dataset.clip),group=selectedClips.length>1&&selectedClips.some(x=>x.track===ti&&x.clip===ci),refs=group?selectedClips:[{track:ti,clip:ci}];
-  const entries=refs.map(x=>{const track=project.tracks[x.track],clip=track?.clips[x.clip];return track&&clip?{clip,offset:Number(clip.offset)||0,el:host.querySelector('.clip[data-track="'+x.track+'"][data-clip="'+x.clip+'"]')}:null}).filter(Boolean);if(!entries.length)return;
-  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();const rect=el.getBoundingClientRect();
-  active={id:e.pointerId,x:e.clientX,y:e.clientY,startTrack:ti,startLane:el.closest('.lane'),entries,anchorEl:el,dragging:false,mode:null,dest:ti,preview:null,grabX:Math.max(0,Math.min(rect.width,e.clientX-rect.left)),grabY:Math.max(0,Math.min(rect.height,e.clientY-rect.top))};
-  try{host.setPointerCapture(e.pointerId)}catch(_){}
-  window.addEventListener('pointermove',move,{capture:true,passive:false});window.addEventListener('pointerup',up,true);window.addEventListener('pointercancel',cancel,true);
+ const start=(e,x,y,id,input)=>{
+  if(active)return;
+  const el=e.target?.closest?.('.clip[data-track][data-clip]');
+  if(!el||!host.contains(el)||e.target.closest('input,audio,.clip-handle,.fade-handle,.fade-readout,.clip-volume'))return;
+  if(input==='pointer'&&e.button!==0)return;
+  const ti=Number(el.dataset.track),ci=Number(el.dataset.clip);
+  const group=selectedClips.length>1&&selectedClips.some(v=>v.track===ti&&v.clip===ci);
+  const refs=group?selectedClips:[{track:ti,clip:ci}];
+  const entries=refs.map(v=>{const track=project.tracks[v.track],clip=track?.clips[v.clip];return track&&clip?{clip,offset:Number(clip.offset)||0,track:v.track,el:host.querySelector('.clip[data-track="'+v.track+'"][data-clip="'+v.clip+'"]')}:null}).filter(Boolean);
+  if(!entries.length)return;
+  e.preventDefault?.();e.stopPropagation?.();e.stopImmediatePropagation?.();
+  const rect=el.getBoundingClientRect();
+  active={id,x,y,input,startTrack:ti,entries,anchorEl:el,dragging:false,dest:ti,preview:null,grabX:Math.max(0,Math.min(rect.width,x-rect.left)),grabY:Math.max(0,Math.min(rect.height,y-rect.top))};
+  if(input==='pointer'){
+   window.addEventListener('pointermove',move,{capture:true,passive:false});
+   window.addEventListener('pointerup',up,true);
+   window.addEventListener('pointercancel',cancel,true);
+  }else{
+   window.addEventListener('touchmove',touchMove,{capture:true,passive:false});
+   window.addEventListener('touchend',touchEnd,true);
+   window.addEventListener('touchcancel',touchCancel,true);
+  }
+ };
+ const touchPoint=e=>{const a=active;if(!a)return null;return [...e.changedTouches].find(t=>t.identifier===a.id)||null};
+ const touchMove=e=>{const t=touchPoint(e);if(!t)return;e.preventDefault();move({pointerId:active.id,clientX:t.clientX,clientY:t.clientY,preventDefault:()=>e.preventDefault()})};
+ const touchEnd=e=>{const t=touchPoint(e);if(t)up({pointerId:active.id,clientX:t.clientX,clientY:t.clientY})};
+ const touchCancel=e=>{if(touchPoint(e))clear()};
+ // Touch PointerEvents are deliberately ignored; native Touch Events own that gesture.
+ window.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch'){
+   if(e.target?.closest?.('.clip[data-track][data-clip]')){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation()}
+   return;
+  }
+  start(e,e.clientX,e.clientY,e.pointerId,'pointer');
  },true);
+ window.addEventListener('touchstart',e=>{
+  const t=e.changedTouches?.[0];if(!t)return;
+  start(e,t.clientX,t.clientY,t.identifier,'touch');
+ },{capture:true,passive:false});
+ host.addEventListener('click',e=>{
+  if(skipClick&&e.target.closest('.clip')){skipClick=false;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation()}
+ },true);
+ host.addEventListener('contextmenu',e=>{if(e.target.closest('.clip')){e.preventDefault();e.stopPropagation()}},true);
 }
 /* AutoPitch: YIN note tracking + Phaze phase-vocoder pitch shifter.
    Phase-vocoder worklet source: olvb/phaze, released under The Unlicense.
