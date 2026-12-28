@@ -2750,6 +2750,13 @@ timeline.addEventListener('click',e=>{if(suppressTimelineClick){e.preventDefault
 
 installGroupClipDrag();
 $('importBeatBtn').onclick=()=>$('beatFile').click();
+// Local diagnostics: technical events only; never capture audio, lyrics, or clip payloads.
+const KLS_DIAG_KEY='kls-diagnostics-v1',KLS_DIAG_MAX=600;
+let klsDiagEnabled=false,klsDiagEvents=[];
+function klsDiagLoad(){try{klsDiagEvents=JSON.parse(localStorage.getItem(KLS_DIAG_KEY)||'[]');if(!Array.isArray(klsDiagEvents))klsDiagEvents=[]}catch{klsDiagEvents=[]}try{klsDiagEnabled=localStorage.getItem(KLS_DIAG_KEY+'-enabled')==='1'}catch{}}
+function klsDiagLog(type,details={}){if(!klsDiagEnabled)return;try{klsDiagEvents.push({time:new Date().toISOString(),type,details});if(klsDiagEvents.length>KLS_DIAG_MAX)klsDiagEvents.splice(0,klsDiagEvents.length-KLS_DIAG_MAX);localStorage.setItem(KLS_DIAG_KEY,JSON.stringify(klsDiagEvents));const el=$('diagnosticsStatus');if(el)el.textContent='Журнал включён · событий: '+klsDiagEvents.length}catch(e){const el=$('diagnosticsStatus');if(el)el.textContent='Не удалось сохранить журнал: '+(e.message||e)}}
+function klsDiagContext(){try{return {projectId:project?.id||null,tracks:project?.tracks?.length||0,clips:(project?.tracks||[]).map((t,i)=>({track:i,count:t.clips?.length||0})),playOffset:Number(playOffset)||0,playing:!!playing,selectedClip:selectedClip?{...selectedClip}:null,selectedClips:Array.isArray(selectedClips)?selectedClips.map(x=>({...x})):[]}}catch{return {}}}
+klsDiagLoad();
 $('undoBtn').onclick=()=>historyMove(undoStack,redoStack);$('redoBtn').onclick=()=>historyMove(redoStack,undoStack);$('studioSettingsBtn').onclick=()=>$('studioSettingsModal').classList.add('open');
 $('diagnosticsEnabled').checked=klsDiagEnabled;
 $('diagnosticsEnabled').onchange=e=>{klsDiagEnabled=!!e.target.checked;try{localStorage.setItem(KLS_DIAG_KEY+'-enabled',klsDiagEnabled?'1':'0')}catch{};klsDiagLog('diagnostics.enabled',{enabled:klsDiagEnabled});$('diagnosticsStatus').textContent=klsDiagEnabled?'Журнал включён · событий: '+klsDiagEvents.length:'Журнал выключен.'};
@@ -2849,13 +2856,7 @@ $('importProject').onchange=async e=>{const f=e.target.files[0];if(!f)return;try
 // Playhead rendering uses requestAnimationFrame + GPU transform for smooth, frame-synced movement.
 
 
-// Local diagnostics: technical events only; never capture audio, lyrics, or clip payloads.
-const KLS_DIAG_KEY='kls-diagnostics-v1',KLS_DIAG_MAX=600;
-let klsDiagEnabled=false,klsDiagEvents=[];
-function klsDiagLoad(){try{klsDiagEvents=JSON.parse(localStorage.getItem(KLS_DIAG_KEY)||'[]');if(!Array.isArray(klsDiagEvents))klsDiagEvents=[]}catch{klsDiagEvents=[]}try{klsDiagEnabled=localStorage.getItem(KLS_DIAG_KEY+'-enabled')==='1'}catch{}}
-function klsDiagLog(type,details={}){if(!klsDiagEnabled)return;try{klsDiagEvents.push({time:new Date().toISOString(),type,details});if(klsDiagEvents.length>KLS_DIAG_MAX)klsDiagEvents.splice(0,klsDiagEvents.length-KLS_DIAG_MAX);localStorage.setItem(KLS_DIAG_KEY,JSON.stringify(klsDiagEvents));const el=$('diagnosticsStatus');if(el)el.textContent='Журнал включён · событий: '+klsDiagEvents.length}catch(e){const el=$('diagnosticsStatus');if(el)el.textContent='Не удалось сохранить журнал: '+(e.message||e)}}
-function klsDiagContext(){try{return {projectId:project?.id||null,tracks:project?.tracks?.length||0,clips:(project?.tracks||[]).map((t,i)=>({track:i,count:t.clips?.length||0})),playOffset:Number(playOffset)||0,playing:!!playing,selectedClip:selectedClip?{...selectedClip}:null,selectedClips:Array.isArray(selectedClips)?selectedClips.map(x=>({...x})):[]}}catch{return {}}}
-klsDiagLoad();
+
 document.addEventListener('click',e=>{const b=e.target?.closest?.('button');if(!b)return;const id=b.id||b.dataset?.quick||b.textContent?.trim().slice(0,48);if(['record','play','stop','splitClipBtn','exportMix','saveProject','studioSettingsBtn'].includes(b.id)||b.dataset?.quick==='split')klsDiagLog('click',{control:id,...klsDiagContext()})},true);
 
 window.addEventListener('error',e=>{try{klsDiagLog('window.error',{message:e.message||'unknown',file:e.filename||'',line:e.lineno||0,column:e.colno||0,...klsDiagContext()});const el=document.getElementById('status');if(el)el.textContent='Ошибка интерфейса: '+(e.message||'неизвестная ошибка')+' · изменения сохраняются автоматически';if(typeof persist==='function')persist()}catch{}});
