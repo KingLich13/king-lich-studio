@@ -1224,6 +1224,21 @@ function makeWavePeaks(channel,bins=Math.min(16384,Math.max(512,Math.ceil(channe
  return peaks;
 }
 const waveHydrating=new WeakSet();
+const pendingWaveDraws=[];
+let waveDrawFrame=0;
+function scheduleClipWaveDraw(canvas,peaks){
+ pendingWaveDraws.push({canvas,peaks});
+ if(waveDrawFrame)return;
+ waveDrawFrame=requestAnimationFrame(function flushWaveDraws(){
+  waveDrawFrame=0;
+  let budget=3;
+  while(budget--&&pendingWaveDraws.length){
+   const item=pendingWaveDraws.shift();
+   if(item.canvas?.isConnected)drawClipWave(item.canvas,item.peaks);
+  }
+  if(pendingWaveDraws.length&&!waveDrawFrame)waveDrawFrame=requestAnimationFrame(flushWaveDraws);
+ });
+}
 const waveHydrationQueue=[];
 let waveHydrationBusy=false;
 function enqueueWaveHydration(task){
@@ -1350,7 +1365,7 @@ function render(){
    /* Long press is reserved for moving; clip actions are exposed by the bottom quick rail after a tap. */
    el.style.left='calc('+((cl.offset||0)*8)+'px * var(--zoom,1))';el.style.width='max(calc(24px * var(--zoom,1)),calc('+(cl.duration*8)+'px * var(--zoom,1)))';
    el.addEventListener('click',e=>{if(e.target.closest('audio,.clip-volume,.clip-handle'))return;if(mergeMode&&mergeFirst){if(mergeFirst.track===i&&mergeFirst.clip===j){say('Выбери другой клип этой же дорожки.');return}const first=mergeFirst,second={track:i,clip:j};mergeMode=false;mergeFirst=null;mergeClips(first,second);return}if(selectedClips.length>1&&selectedClips.some(x=>x.track===i&&x.clip===j)){selectedClip={track:i,clip:j};updateSelectionActions();updateClipQuickBar();say('Группа клипов остаётся выделенной.')}else{selectedClip={track:i,clip:j};selectedClips=[{track:i,clip:j}];document.querySelectorAll('.clip.selected').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');updateSelectionActions();updateClipQuickBar();say('Выбран клип: '+cl.name)}});
-   const wave=document.createElement('canvas');wave.className='wave';wave.setAttribute('aria-label','Детальная аудиоволна');wave.style.width='100%';wave.style.marginLeft='0';wave.style.marginRight='0';wave.style.padding='0';wave.style.display='block';wave.style.height='52px';wave.style.flex='0 0 auto';const allPeaks=cl.peaks||[],sourceDuration=Math.max(Number(cl.sourceDuration)||((Number(cl.duration)||0)+(Number(cl.trimStart)||0)+(Number(cl.trimEnd)||0)),.001),trimFrom=Math.max(0,Math.floor((Number(cl.trimStart)||0)/sourceDuration*allPeaks.length)),visibleCount=Math.max(1,Math.ceil((Number(cl.duration)||0)/sourceDuration*allPeaks.length)),peaks=allPeaks.slice(trimFrom,Math.min(allPeaks.length,trimFrom+visibleCount));el.append(wave);requestAnimationFrame(()=>{if(wave.isConnected)drawClipWave(wave,peaks)});if(peaks.length<512)hydrateClipWave(i,j,cl);
+   const wave=document.createElement('canvas');wave.className='wave';wave.setAttribute('aria-label','Детальная аудиоволна');wave.style.width='100%';wave.style.marginLeft='0';wave.style.marginRight='0';wave.style.padding='0';wave.style.display='block';wave.style.height='52px';wave.style.flex='0 0 auto';const allPeaks=cl.peaks||[],sourceDuration=Math.max(Number(cl.sourceDuration)||((Number(cl.duration)||0)+(Number(cl.trimStart)||0)+(Number(cl.trimEnd)||0)),.001),trimFrom=Math.max(0,Math.floor((Number(cl.trimStart)||0)/sourceDuration*allPeaks.length)),visibleCount=Math.max(1,Math.ceil((Number(cl.duration)||0)/sourceDuration*allPeaks.length)),peaks=allPeaks.slice(trimFrom,Math.min(allPeaks.length,trimFrom+visibleCount));el.append(wave);scheduleClipWaveDraw(wave,peaks);if(peaks.length<512)hydrateClipWave(i,j,cl);
 
    ['left','right'].forEach(side=>{const h=document.createElement('i');h.className='clip-handle '+side;h.title=side==='left'?'Потяни точку вправо — обрезать начало':'Потяни точку влево — обрезать конец';h.setAttribute('role','slider');h.setAttribute('aria-label',h.title);el.append(h)});
    cl.fadeIn=Number(cl.fadeIn)||0;cl.fadeOut=Number(cl.fadeOut)||0;
