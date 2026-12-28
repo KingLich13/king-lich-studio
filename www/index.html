@@ -1458,7 +1458,7 @@ function render(){
       window.addEventListener('touchcancel',touchEnd,true);
      }
     };
-    handle.addEventListener('pointerdown',e=>begin('pointer',e.pointerId,e.clientX,e));
+    handle.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')return;begin('pointer',e.pointerId,e.clientX,e)});
     handle.addEventListener('touchstart',e=>{
      const t=e.changedTouches?.[0];if(t)begin('touch',t.identifier,t.clientX,e);
     },{passive:false});
