@@ -2214,6 +2214,7 @@ function beginRecordingPreview(track,offset,startedAt=ctx.currentTime){
  render();updateTimelineExtent();updatePlayhead();
  if(recordingPreview.offset<=.001){const viewport=document.querySelector('.timeline-main .track-lanes-viewport');if(viewport)viewport.scrollLeft=0;$('timeline').scrollLeft=0}
  const meterWaveData=analyser?new Float32Array(analyser.fftSize):null;
+ let lastRecordingExtentSecond=-1;
  recordingUiTimer=setInterval(()=>{
   if(!recordingPreview||recordingPreview.clip!==clip)return;
   const elapsed=Math.max(0,audibleContextTime()-recordingPreview.startedAt);clip.duration=Math.max(.05,elapsed);
@@ -2234,7 +2235,8 @@ function beginRecordingPreview(track,offset,startedAt=ctx.currentTime){
    }
   }
   const pos=recordingPreview.offset+elapsed;playOffset=pos;updatePlayhead();$('clock').textContent=fmt(pos);
-  if(Math.abs(elapsed-Math.round(elapsed))<.15)updateTimelineExtent();
+  const extentSecond=Math.floor(elapsed);
+  if(extentSecond>lastRecordingExtentSecond){lastRecordingExtentSecond=extentSecond;updateTimelineExtent()}
  },16);
  return clip;
 }
