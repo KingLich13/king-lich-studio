@@ -1598,7 +1598,10 @@ function installGroupClipDrag(){
    const rect=source.getBoundingClientRect(),clone=source.cloneNode(true);
    clone.classList.remove('selected','group-moving');
    clone.querySelectorAll('audio,button,input').forEach(n=>n.remove());
-   Object.assign(clone.style,{position:'absolute',display:'block',left:(rect.left-anchorRect.left)+'px',top:(rect.top-anchorRect.top)+'px',width:rect.width+'px',height:rect.height+'px',minWidth:'0',maxWidth:'none',margin:'0',transform:'none',opacity:'1',pointerEvents:'none',overflow:'hidden',boxSizing:'border-box'});
+   // Geometry must beat the timeline's !important clip positioning rules.
+   // Otherwise every clone inherits the same lane-local top and the ghost collapses into one row.
+   const geometry={position:'absolute',display:'block',left:(rect.left-anchorRect.left)+'px',top:(rect.top-anchorRect.top)+'px',width:rect.width+'px',height:rect.height+'px',minWidth:'0',maxWidth:'none',margin:'0',transform:'none',opacity:'1',pointerEvents:'none',overflow:'hidden',boxSizing:'border-box'};
+   Object.entries(geometry).forEach(([key,value])=>clone.style.setProperty(key.replace(/[A-Z]/g,m=>'-'+m.toLowerCase()),value,'important'));
    const canvases=[...source.querySelectorAll('canvas')],ghosts=[...clone.querySelectorAll('canvas')];
    canvases.forEach((original,i)=>{const ghost=ghosts[i];if(!ghost)return;ghost.width=original.width;ghost.height=original.height;const c=ghost.getContext('2d');if(c&&original.width&&original.height){try{c.drawImage(original,0,0)}catch{}}});
    clone.querySelectorAll('.wave').forEach(w=>{w.style.setProperty('opacity','1','important');w.style.setProperty('visibility','visible','important')});
