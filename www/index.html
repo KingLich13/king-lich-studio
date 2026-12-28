@@ -2184,39 +2184,41 @@ function seekTimeline(clientX){
  if(playing){playSources.forEach(src=>{try{src.stop()}catch{}});playSources=[];livePlaybackNodes.clear();playing=false;play();}
 }
 async function splitClipAtPlayhead(ti,ci){
- const cl=project.tracks[ti]?.clips[ci];if(!cl||cl.recording)return;
+ const cl=project.tracks[ti]?.clips[ci];
+ if(!cl||cl.recording)return;
  if(!cl.data){say('В клипе нет сохранённых аудиоданных.');return}
  const visibleDuration=Math.max(0,Number(cl.duration)||0);
  const local=playOffset-(Number(cl.offset)||0);
  if(local<=.05||local>=visibleDuration-.05){say('Курсор должен находиться внутри клипа.');return}
  say('Разделяю клип…');
  try{
-  const buf=await decodeCachedAudio(cl.data);
+  // Split decoded PCM directly. Avoid OfflineAudioContext rendering here:
+  // Android WebView implementations vary, while AudioBuffer slicing is deterministic.
+  const buf=await decodeCachedAudio(cl.data),rate=buf.sampleRate;
   const trim=Math.max(0,Number(cl.trimStart)||0);
-  const sourceDuration=Math.max(.001,Number(cl.sourceDuration)||((Number(cl.duration)||0)+trim+(Number(cl.trimEnd)||0)));
-  const firstDuration=Math.min(local,visibleDuration),secondDuration=Math.max(0,visibleDuration-firstDuration);
-  const startA=Math.min(buf.duration,trim),startB=Math.min(buf.duration,trim+firstDuration);
-  if(startB<=startA||secondDuration<=.02||startA+firstDuration>buf.duration+.03||startB+secondDuration>buf.duration+.05)throw new Error('Границы клипа не совпадают с длиной аудиоданных.');
-  const makePart=async(start,duration)=>{
-   const firstFrame=Math.max(0,Math.min(buf.length,Math.round(start*buf.sampleRate)));
-   const frameCount=Math.max(1,Math.min(buf.length-firstFrame,Math.round(duration*buf.sampleRate)));
-   const off=new OfflineAudioContext(buf.numberOfChannels,frameCount,buf.sampleRate);
-   const part=off.createBuffer(buf.numberOfChannels,frameCount,buf.sampleRate);
-   for(let ch=0;ch<buf.numberOfChannels;ch++)part.copyToChannel(buf.getChannelData(ch).slice(firstFrame,firstFrame+frameCount),ch);
-   const src=off.createBufferSource();src.buffer=part;src.connect(off.destination);src.start(0);
-   const rendered=await off.startRendering();
-   const peaks=await makeWavePeaksAsync(rendered.getChannelData(0));
-   const data=await blobToBase64(new Blob([audioBufferToWav(rendered)],{type:'audio/wav'}));
-   return {data,peaks,sourceDuration:rendered.duration,duration:rendered.duration};
+  const firstFrame=Math.max(0,Math.min(buf.length,Math.round(trim*rate)));
+  const visibleFrames=Math.max(0,Math.min(buf.length-firstFrame,Math.round(visibleDuration*rate)));
+  const cutFrames=Math.round(local*rate);
+  const minFrames=Math.ceil(.05*rate);
+  if(cutFrames<minFrames||visibleFrames-cutFrames<minFrames)throw new Error('Курсор должен находиться внутри клипа, не ближе 0,05 секунды к краю.');
+  const makePart=async(offsetFrame,frameCount)=>{
+   const part=ctx.createBuffer(buf.numberOfChannels,frameCount,rate);
+   for(let ch=0;ch<buf.numberOfChannels;ch++){
+    const channel=buf.getChannelData(ch);
+    part.copyToChannel(channel.slice(firstFrame+offsetFrame,firstFrame+offsetFrame+frameCount),ch);
+   }
+   const data=await blobToBase64(new Blob([audioBufferToWav(part)],{type:'audio/wav'}));
+   return {data,peaks:makeWavePeaks(part.getChannelData(0)),duration:part.duration};
   };
-  const [left,right]=await Promise.all([makePart(startA,firstDuration),makePart(startB,secondDuration)]);
+  const left=await makePart(0,cutFrames);
+  const right=await makePart(cutFrames,visibleFrames-cutFrames);
   pushHistory();
   const base={...cl,trimStart:0,trimEnd:0,sourceDuration:undefined,type:'audio/wav',recording:false};
-  project.tracks[ti].clips.splice(ci,1,
-   {...base,name:cl.name+' A',data:left.data,peaks:left.peaks,sourceDuration:left.sourceDuration,duration:left.duration,trimStart:0,trimEnd:0},
-   {...base,name:cl.name+' B',data:right.data,peaks:right.peaks,sourceDuration:right.sourceDuration,duration:right.duration,trimStart:0,trimEnd:0,offset:(Number(cl.offset)||0)+left.duration});
+  const first={...base,name:cl.name+' A',data:left.data,peaks:left.peaks,sourceDuration:left.duration,duration:left.duration,fadeIn:Number(cl.fadeIn)||0,fadeOut:0};
+  const second={...base,name:cl.name+' B',data:right.data,peaks:right.peaks,sourceDuration:right.duration,duration:right.duration,fadeIn:0,fadeOut:Number(cl.fadeOut)||0,offset:(Number(cl.offset)||0)+left.duration};
+  project.tracks[ti].clips.splice(ci,1,first,second);
   render();updateTimelineExtent();updatePlayhead();await persist();say('Клип разрезан по курсору.');
- }catch(e){say('Не удалось разрезать клип: '+e.message)}
+ }catch(e){say('Не удалось разрезать клип: '+(e?.message||e))}
 }
 async function mergeClips(a,b){
  if(a.track!==b.track){say('Склеивать можно только клипы одной дорожки.');return}
