@@ -209,6 +209,8 @@ header .sub{font-size:8px;letter-spacing:.7px}
 .track-tools .fx-open{color:#d4c3f4;border-color:#564477;background:#20192b}
 .track-tools .monitor-toggle{color:#9bd4bd;border-color:#315e4c;background:#10231b}
 .track-tools .menu-open{color:#d8c28e}
+.track-toggles .track-rec-arm{min-width:34px!important;padding:4px 5px!important;background:#3b171c!important;border-color:#8b3e49!important;color:#ffc0c0!important;font-size:8px!important;white-space:nowrap}
+.track.active-track .trackInfo,.trackInfo.active-track{box-shadow:inset 3px 0 #d8ad4e,4px 0 8px #0009}
 #tracks .trackInfo strong{max-width:100%}
 .clip{touch-action:pan-y;user-select:none}
 .clip .clip-handle{position:absolute;top:auto;bottom:3px;width:13px;height:13px;border-radius:50%;background:#d8b45e;border:2px solid #ffe6a5;box-shadow:0 0 8px #000d,0 0 5px #f0c96b;z-index:12;touch-action:none;cursor:ew-resize}
@@ -1352,7 +1354,8 @@ function render(){
    info.addEventListener('click',e=>{if(e.target.closest('button,input,select,label,audio'))return;if(activeTrack!==i){activeTrack=i;render();say('Рабочая дорожка: '+t.name+'. Запись пойдёт сюда.')}});
   const meta=document.createElement('span');meta.className='small';meta.textContent=t.type+' · '+t.clips.length+' clip';info.append(meta);
   const toggles=document.createElement('div');toggles.className='track-toggles';
-  [['M',t.mute,'mute'],['S',t.solo,'solo']].forEach(([label,on,key])=>{const b=document.createElement('button');b.textContent=label;b.className=on?'active':'';b.onclick=()=>{pushHistory();t[key]=!t[key];render();refreshPlaybackGraph();persist()};toggles.append(b)});const fxButton=document.createElement('button');fxButton.type='button';fxButton.className='track-fx-button';fxButton.textContent='FX';fxButton.title='Эффекты и мои пресеты';fxButton.setAttribute('aria-label','Эффекты и мои пресеты');fxButton.onclick=e=>{e.stopPropagation();openDrawer('effects',i)};toggles.append(fxButton);info.append(toggles);
+  [['M',t.mute,'mute'],['S',t.solo,'solo']].forEach(([label,on,key])=>{const b=document.createElement('button');b.textContent=label;b.className=on?'active':'';b.onclick=()=>{pushHistory();t[key]=!t[key];render();refreshPlaybackGraph();persist()};toggles.append(b)});const recButton=document.createElement('button');recButton.type='button';recButton.className='track-rec-arm';recButton.textContent='● REC';recButton.title='Записывать на этой дорожке';recButton.setAttribute('aria-label','Начать запись на дорожке '+(t.name||i+1));recButton.onclick=e=>{e.stopPropagation();if(recorder&&recorder.state==='recording'){if(recordingTrackIndex===i)stopRecording();else say('Сначала заверши текущую запись.');return}activeTrack=i;render();startRecording(i)};toggles.append(recButton);
+  const fxButton=document.createElement('button');fxButton.type='button';fxButton.className='track-fx-button';fxButton.textContent='FX';fxButton.title='Эффекты и мои пресеты';fxButton.setAttribute('aria-label','Эффекты и мои пресеты');fxButton.onclick=e=>{e.stopPropagation();openDrawer('effects',i)};toggles.append(fxButton);info.append(toggles);
   const mix=document.createElement('div');mix.className='track-mix';
   [['VOL',0,1.5,.01,t.volume,'volume'],['PAN',-1,1,.01,t.pan,'pan']].forEach(([label,min,max,step,val,key])=>{const l=document.createElement('label');l.textContent=label;const inp=document.createElement('input');inp.type='range';inp.min=min;inp.max=max;inp.step=step;inp.value=val;inp.oninput=()=>{t[key]=Number(inp.value);livePlaybackNodes.forEach((n,k)=>{if(k.startsWith(i+':')){const p=key==='volume'?n.trackGain?.gain:n.pan?.pan;if(p)p.setTargetAtTime(Number(inp.value),ctx.currentTime,.015)}})};inp.onchange=()=>{persist()};l.append(inp);mix.append(l)});info.append(mix);
   const tools=document.createElement('div');tools.className='track-tools';
@@ -2149,7 +2152,7 @@ function updatePlayhead(){
   knob=document.createElement('button');knob.type='button';knob.className='playhead-handle';knob.setAttribute('aria-label','Переместить курсор воспроизведения');knob.title='Зажми и перетащи курсор по таймлайну';
   let dragRaf=0,pendingX=null,dragRect=null;
   const finish=ev=>{if(dragRaf)cancelAnimationFrame(dragRaf);dragRaf=0;pendingX=null;try{if(knob.hasPointerCapture(ev.pointerId))knob.releasePointerCapture(ev.pointerId)}catch{}knob.removeEventListener('pointermove',move);knob.removeEventListener('pointerup',finish);knob.removeEventListener('pointercancel',finish)};
-  const move=ev=>{pendingX=ev.clientX;if(!dragRaf)dragRaf=requestAnimationFrame(()=>{dragRaf=0;if(pendingX===null)return;const viewport=document.querySelector('.timeline-main .track-lanes-viewport');if(!viewport)return;const x=pendingX-dragRect.left+viewport.scrollLeft;playOffset=Math.max(0,x/(8*zoom));p.style.left=(playOffset*8*zoom)+'px';knob.style.left=(playOffset*8*zoom)+'px';$('clock').textContent=fmt(playOffset);pendingX=null})};
+  const move=ev=>{pendingX=ev.clientX;if(!dragRaf)dragRaf=requestAnimationFrame(()=>{dragRaf=0;if(pendingX===null)return;const viewport=document.querySelector('.timeline-main .track-lanes-viewport')||$('timeline');if(!viewport)return;const laneLeft=viewport.id==='timeline'?Math.max(0,$('tracks').getBoundingClientRect().left-dragRect.left):0;const x=pendingX-dragRect.left+viewport.scrollLeft-laneLeft;playOffset=Math.max(0,x/(8*zoom));p.style.left=(playOffset*8*zoom)+'px';knob.style.left=(playOffset*8*zoom)+'px';$('clock').textContent=fmt(playOffset);pendingX=null})};
   knob.addEventListener('pointerdown',e=>{if(e.button!==undefined&&e.button!==0)return;e.preventDefault();e.stopPropagation();const viewport=document.querySelector('.timeline-main .track-lanes-viewport');dragRect=(viewport||$('timeline')).getBoundingClientRect();knob.setPointerCapture(e.pointerId);knob.addEventListener('pointermove',move);knob.addEventListener('pointerup',finish);knob.addEventListener('pointercancel',finish)});
   if(ruler){ruler.style.position='relative';ruler.append(knob)}else p.append(knob);
  }
@@ -2184,9 +2187,10 @@ function animatePlayhead(){
  playheadRaf=requestAnimationFrame(animatePlayhead);
 }
 function seekTimeline(clientX){
- const viewport=document.querySelector('.timeline-main .track-lanes-viewport');if(!viewport)return;
+ const viewport=document.querySelector('.timeline-main .track-lanes-viewport')||$('timeline');if(!viewport)return;
  const rect=viewport.getBoundingClientRect();
- const x=clientX-rect.left+viewport.scrollLeft;
+ const laneLeft=viewport.id==='timeline'?Math.max(0,$('tracks').getBoundingClientRect().left-rect.left):0;
+ const x=clientX-rect.left+viewport.scrollLeft-laneLeft;
  playOffset=Math.max(0,x/(8*zoom));
  updatePlayhead();$('clock').textContent=fmt(playOffset);
  if(playing){playSources.forEach(src=>{try{src.stop()}catch{}});playSources=[];livePlaybackNodes.clear();playing=false;play();}
@@ -2380,8 +2384,9 @@ function makeRecordedWav(){
  const wav=new Blob([audioBufferToWav(buffer,'16')],{type:'audio/wav'});
  return {wav,buffer,peaks};
 }
-async function startRecording(){
+async function startRecording(requestedTrackIndex=activeTrack){
  if(recorder&&recorder.state==='recording')return;
+ if(Number.isInteger(requestedTrackIndex)&&requestedTrackIndex>=0&&requestedTrackIndex<project.tracks.length)activeTrack=requestedTrackIndex;
  if(!project.tracks.length){say('Сначала добавь вокальную дорожку.');return}
  const targetTrackIndex=activeTrack;if(!project.tracks[targetTrackIndex]){say('Выбранная дорожка больше не существует.');return}
  say('Запрашиваю микрофон…');let previewClip=null;
@@ -2892,6 +2897,9 @@ function installStructuralTrackRail(){
   const info=e.target.closest('.trackInfo');
   if(!info||e.target.closest('button,input,select,label,audio')||e.button!==0||press)return;
   const index=[...headers.children].indexOf(info);if(index<0)return;
+  activeTrack=index;
+  tracks.querySelectorAll(':scope > .track').forEach((row,n)=>row.classList.toggle('active-track',n===index));
+  headers.querySelectorAll(':scope > .trackInfo').forEach((node,n)=>node.classList.toggle('active-track',n===index));
   press={id:e.pointerId,index,info,startX:e.clientX,startY:e.clientY};
   targetIndex=index;
   window.addEventListener('pointermove',moveTrackReorder,true);
