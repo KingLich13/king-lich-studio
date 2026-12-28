@@ -1224,6 +1224,15 @@ function makeWavePeaks(channel,bins=Math.min(16384,Math.max(512,Math.ceil(channe
  return peaks;
 }
 const waveHydrating=new WeakSet();
+const waveHydrationQueue=[];
+let waveHydrationBusy=false;
+function enqueueWaveHydration(task){
+ waveHydrationQueue.push(task);
+ if(waveHydrationBusy)return;
+ waveHydrationBusy=true;
+ const drain=async()=>{while(waveHydrationQueue.length){const next=waveHydrationQueue.shift();try{await next()}catch(e){console.warn('Waveform queue:',e)}}waveHydrationBusy=false;if(waveHydrationQueue.length)enqueueWaveHydration(()=>Promise.resolve())};
+ drain();
+}
 async function makeWavePeaksAsync(channel){
  const bins=Math.min(16384,Math.max(512,Math.ceil(channel.length/Math.max(1,Math.floor((ctx?.sampleRate||44100)/240)))));
  const peaks=[],step=Math.max(1,Math.ceil(channel.length/bins)),chunkSamples=88200;
@@ -1241,7 +1250,7 @@ function hydrateClipWave(ti,ci,clip){
  const sourceDuration=Math.max(Number(clip?.sourceDuration)||((Number(clip?.duration)||0)+(Number(clip?.trimStart)||0)+(Number(clip?.trimEnd)||0)),.001),targetBins=Math.min(16384,Math.max(512,Math.ceil(sourceDuration*240)));
  if(!clip?.data||!Array.isArray(clip.peaks)||clip.peaks.length>=targetBins*.92||waveHydrating.has(clip))return;
  waveHydrating.add(clip);
- (async()=>{try{
+ enqueueWaveHydration(async()=>{try{
   const decoded=await decodeCachedAudio(clip.data);
   if(project.tracks[ti]?.clips[ci]!==clip)return;
   clip.peaks=await makeWavePeaksAsync(decoded.getChannelData(0));
@@ -1253,28 +1262,25 @@ function hydrateClipWave(ti,ci,clip){
   const canvas=document.querySelector('.clip[data-track="'+ti+'"][data-clip="'+ci+'"] canvas.wave');
   if(canvas)drawClipWave(canvas,visible);
   scheduleWaveformPersist();
- }catch(e){console.warn('Waveform detail:',e)}finally{waveHydrating.delete(clip)}})();
+ }catch(e){console.warn('Waveform detail:',e)}finally{waveHydrating.delete(clip)}});
 }
 function drawClipWave(canvas,peaks,cssWidth=0){
- const rect=canvas.getBoundingClientRect(),dpr=Math.max(1,window.devicePixelRatio||1),measuredWidth=rect.width||cssWidth||160,requestedWidth=Math.max(1,Math.floor(measuredWidth*dpr)),w=Math.min(12288,requestedWidth),h=Math.max(1,Math.floor(52*dpr));
+ const rect=canvas.getBoundingClientRect(),dpr=Math.min(2,Math.max(1,window.devicePixelRatio||1)),measuredWidth=rect.width||cssWidth||160,requestedWidth=Math.max(1,Math.floor(measuredWidth*dpr)),w=Math.min(4096,requestedWidth),h=Math.max(1,Math.floor(52*dpr));
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
  const c=canvas.getContext('2d');if(!c)return;c.clearRect(0,0,w,h);if(!peaks?.length)return;
- const mid=h/2,step=peaks.length/w,upper=new Float32Array(w),lower=new Float32Array(w);
- // Preserve transients: take the strongest source peak represented by each display pixel.
+ const mid=h/2,step=peaks.length/w,amps=new Float32Array(w);
+ // One compact amplitude buffer; keep the strongest transient per rendered pixel.
  for(let x=0;x<w;x++){
   const a=Math.floor(x*step),b=Math.max(a+1,Math.floor((x+1)*step));let peak=0;
   for(let k=a;k<Math.min(peaks.length,b);k++)peak=Math.max(peak,Number(peaks[k])||0);
-  const amp=peak<.000035?0:Math.max(.65*dpr,Math.min(h*.47,peak*h*.49));
-  upper[x]=mid-amp;lower[x]=mid+amp;
+  amps[x]=peak<.000035?0:Math.max(.65*dpr,Math.min(h*.47,peak*h*.49));
  }
- // Filled, mirrored waveform silhouette with a warm highlight and dark-gold body.
  const fill=c.createLinearGradient(0,0,0,h);
  fill.addColorStop(0,'#f8df91');fill.addColorStop(.48,'#e8bd59');fill.addColorStop(.52,'#d5a943');fill.addColorStop(1,'#f4d27c');
- c.beginPath();c.moveTo(0,upper[0]);
- for(let x=1;x<w;x++)c.lineTo(x,upper[x]);
- for(let x=w-1;x>=0;x--)c.lineTo(x,lower[x]);
+ c.beginPath();c.moveTo(0,mid-amps[0]);
+ for(let x=1;x<w;x++)c.lineTo(x,mid-amps[x]);
+ for(let x=w-1;x>=0;x--)c.lineTo(x,mid+amps[x]);
  c.closePath();c.fillStyle=fill;c.fill();
- // Fine center trace makes quiet sections and waveform symmetry easier to read.
  c.beginPath();c.moveTo(0,mid);c.lineTo(w,mid);c.strokeStyle='rgba(255,231,171,.24)';c.lineWidth=Math.max(.7,dpr*.55);c.stroke();
 }
 async function hydrateBeatWave(){
@@ -2207,10 +2213,11 @@ function beginRecordingPreview(track,offset,startedAt=ctx.currentTime){
  track.clips.push(clip);recordingPreview={track,clip,startedAt,offset:Math.max(0,offset||0)};
  render();updateTimelineExtent();updatePlayhead();
  if(recordingPreview.offset<=.001){const viewport=document.querySelector('.timeline-main .track-lanes-viewport');if(viewport)viewport.scrollLeft=0;$('timeline').scrollLeft=0}
+ const meterWaveData=analyser?new Float32Array(analyser.fftSize):null;
  recordingUiTimer=setInterval(()=>{
   if(!recordingPreview||recordingPreview.clip!==clip)return;
   const elapsed=Math.max(0,audibleContextTime()-recordingPreview.startedAt);clip.duration=Math.max(.05,elapsed);
-  if(analyser){const data=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(data);let peak=0;for(let n=0;n<data.length;n++)peak=Math.max(peak,Math.abs(data[n]));clip.peaks.push(peak)}
+  if(analyser&&meterWaveData){analyser.getFloatTimeDomainData(meterWaveData);let peak=0;for(let n=0;n<meterWaveData.length;n++)peak=Math.max(peak,Math.abs(meterWaveData[n]));clip.peaks.push(peak)}
   if(clip.peaks.length>8192)clip.peaks.splice(0,clip.peaks.length-8192);
   const ti=project.tracks.indexOf(track),ci=track.clips.indexOf(clip),el=ti>=0&&ci>=0?document.querySelector('.clip[data-track="'+ti+'"][data-clip="'+ci+'"]'):null;
   if(el){
