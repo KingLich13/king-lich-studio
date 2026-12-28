@@ -1266,6 +1266,7 @@ function hydrateClipWave(ti,ci,clip){
  if(!clip?.data||!Array.isArray(clip.peaks)||clip.peaks.length>=targetBins*.92||waveHydrating.has(clip))return;
  waveHydrating.add(clip);
  enqueueWaveHydration(async()=>{try{
+  if(project.tracks[ti]?.clips[ci]!==clip)return;
   const decoded=await decodeCachedAudio(clip.data);
   if(project.tracks[ti]?.clips[ci]!==clip)return;
   clip.peaks=await makeWavePeaksAsync(decoded.getChannelData(0));
